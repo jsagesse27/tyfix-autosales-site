@@ -16,6 +16,64 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'may-13-2026',
+    date: 'May 13, 2026',
+    target: 'Executive Leadership',
+    title: 'Admin Operations & Dealer Workflow Optimization',
+    summary: 'This update delivers a suite of targeted enhancements to the dealership\'s core operating platform. We have focused on digitizing customer identification workflows, streamlining inventory intake via AI-to-Batch importing, and improving mobile accessibility for lot operations.',
+    sections: [
+      {
+        title: '1. Digital Sales & Compliance',
+        items: [
+          {
+            action: 'Secure Customer ID Capture: Integrated ID photo capture directly into the Bill of Sale workflow.',
+            explanation: 'Like a digital photocopier — you can now snap a photo of a buyer\'s driver\'s license directly from the paperwork screen. It\'s automatically compressed for speed and safely filed in the cabinet for your records.'
+          },
+          {
+            action: 'Smart Address Autocomplete: Integrated global mapping data into buyer information forms.',
+            explanation: 'Address fields now fill themselves in as you type. Stops typos on legal documents and saves the sales team from manual data entry.'
+          }
+        ]
+      },
+      {
+        title: '2. Mobile Inventory Management',
+        items: [
+          {
+            action: 'Touch-Optimized Photo Sort & Visual Controls: Re-engineered the photo grid for mobile devices.',
+            explanation: 'Built for use "on the lot." You can now drag and drop car photos using your thumb on a phone screen to reorder them, with one-tap delete buttons that are actually visible in the sun.'
+          },
+          {
+            action: 'Sequential Stock Number Automation: Deployed an automated stock identifier system.',
+            explanation: 'No more manual stock tracking or "what number are we on?" the system now stamps each new vehicle with a sequential ID (TF-001, TF-002) automatically upon saving.'
+          }
+        ]
+      },
+      {
+        title: '3. High-Velocity Intake Workflows',
+        items: [
+          {
+            action: 'AI VIN-to-Batch Import Pipeline: Connected the AI scanner directly to the batch upload tool.',
+            explanation: 'Connected the AI scanner directly to the batch upload tool. You can scan a dozen cars in a row with your camera and "dump" them all into the bulk editor at once to finalize pricing.'
+          },
+          {
+            action: 'Admin Dashboard Lead Management Overhaul: Converted the dashboard to a live command center.',
+            explanation: 'Cleaned up the dashboard\'s command center. You can now clear out old or junk leads with a single click directly from the main summary page, keeping your follow-up list focused and actionable.'
+          }
+        ]
+      },
+      {
+        title: '4. Technical Refinement',
+        items: [
+          {
+            action: 'Global Model Autocomplete: Unlocked NHTSA model suggestions for all inventory.',
+            explanation: 'Fixed a limitation where the system only suggested car models for brand-new arrivals. Now, the federal database suggestions work for every vehicle in your fleet, regardless of when it was added.'
+          }
+        ]
+      }
+    ],
+    conclusion: 'The platform\'s operational efficiency has been significantly hardened. By reducing "clicks-to-inventory" and digitizing compliance paperwork, the admin interface is now a true high-velocity management engine.'
+  },
+  {
     id: 'apr-24-2026',
     date: 'April 24, 2026',
     target: 'Executive Leadership',

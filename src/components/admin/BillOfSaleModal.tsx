@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { X, FileText, Download, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { X, FileText, Download, CheckCircle2, Camera, Upload, Trash2, IdCard } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import SignaturePad from './SignaturePad';
+import AddressAutocomplete from './AddressAutocomplete';
 import { generateBillOfSalePDF } from '@/lib/bill-of-sale-pdf';
 import type { Vehicle, SiteSettings } from '@/lib/types';
 import { formatPrice, formatMileage } from '@/lib/utils';
 import { generateVehicleSlug } from '@/lib/slug';
+import imageCompression from 'browser-image-compression';
 
 interface BillOfSaleModalProps {
   vehicle: Vehicle;
@@ -28,6 +30,12 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
   const [buyerAddress, setBuyerAddress] = useState('');
   const [buyerSignature, setBuyerSignature] = useState<string | null>(null);
 
+  // ID Photo State
+  const [buyerIdPhoto, setBuyerIdPhoto] = useState<File | null>(null);
+  const [buyerIdPreview, setBuyerIdPreview] = useState<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   // Final confirmation step features
   const [markAsSold, setMarkAsSold] = useState(true);
   const [generatedPdfUrl, setGeneratedPdfUrl] = useState<string | null>(null);
@@ -40,12 +48,26 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
     loadSettings();
   }, []);
 
+  const handleIdPhotoSelected = async (file: File) => {
+    setBuyerIdPhoto(file);
+    const preview = URL.createObjectURL(file);
+    setBuyerIdPreview(preview);
+  };
+
+  const handleIdPhotoRemove = () => {
+    setBuyerIdPhoto(null);
+    if (buyerIdPreview) URL.revokeObjectURL(buyerIdPreview);
+    setBuyerIdPreview(null);
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleGenerate = async () => {
     if (!settings) return;
     setLoading(true);
 
     try {
-      const saleDate = new Date().toLocaleDateString('en-US', { timeZone: 'UTC' }); // simple date format
+      const saleDate = new Date().toLocaleDateString('en-US', { timeZone: 'UTC' });
 
       // 1. Generate PDF
       const pdfBlob = generateBillOfSalePDF({
@@ -71,7 +93,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
         saleDate
       });
 
-      // 2. Upload to storage
+      // 2. Upload PDF to storage
       const fileName = `${vehicle.id}/${Date.now()}-bill-of-sale.pdf`;
       const { error: uploadError } = await supabase.storage
         .from('bill-of-sales')
@@ -82,7 +104,26 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
       const { data: urlData } = supabase.storage.from('bill-of-sales').getPublicUrl(fileName);
       const publicUrl = urlData.publicUrl;
 
-      // 3. Save to database
+      // 3. Upload compressed ID photo (if provided)
+      let buyerIdPhotoUrl: string | null = null;
+      if (buyerIdPhoto) {
+        const compressed = await imageCompression(buyerIdPhoto, {
+          maxSizeMB: 0.2,
+          maxWidthOrHeight: 1200,
+          fileType: 'image/jpeg',
+          useWebWorker: true,
+        });
+        const idFileName = `${vehicle.id}/${Date.now()}-buyer-id.jpg`;
+        const { error: idUploadError } = await supabase.storage
+          .from('bill-of-sales')
+          .upload(idFileName, compressed, { contentType: 'image/jpeg' });
+        if (!idUploadError) {
+          const { data: idUrlData } = supabase.storage.from('bill-of-sales').getPublicUrl(idFileName);
+          buyerIdPhotoUrl = idUrlData.publicUrl;
+        }
+      }
+
+      // 4. Save to database
       const { error: dbError } = await supabase.from('bill_of_sales').insert({
         vehicle_id: vehicle.id,
         vehicle_year: vehicle.year,
@@ -99,12 +140,13 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
         sale_price: parseInt(salePrice) || 0,
         pdf_storage_path: fileName,
         pdf_public_url: publicUrl,
-        buyer_signature_data: buyerSignature
+        buyer_signature_data: buyerSignature,
+        buyer_id_photo_url: buyerIdPhotoUrl,
       });
 
       if (dbError) throw dbError;
 
-      // 4. Update vehicle status if checked
+      // 5. Update vehicle status if checked
       if (markAsSold) {
         await supabase.from('vehicles').update({ listing_status: 'sold' }).eq('id', vehicle.id);
       }
@@ -202,12 +244,67 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
               </div>
               <div>
                 <label className="block text-sm font-bold text-gray-700 mb-1">Buyer Address</label>
-                <textarea
-                  className="input-field resize-none h-20"
+                <AddressAutocomplete
                   value={buyerAddress}
-                  onChange={(e) => setBuyerAddress(e.target.value)}
-                  placeholder="123 Main St..."
+                  onChange={setBuyerAddress}
+                  placeholder="123 Main St, City, State..."
                 />
+              </div>
+
+              {/* ID Photo Capture */}
+              <div className="pt-2">
+                <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
+                  <IdCard size={16} className="text-gray-500" />
+                  Customer ID Photo <span className="text-gray-400 font-normal text-xs">(optional — stored in File Cabinet)</span>
+                </label>
+
+                {buyerIdPreview ? (
+                  <div className="relative inline-block">
+                    <img
+                      src={buyerIdPreview}
+                      alt="Customer ID"
+                      className="w-full max-w-xs h-36 object-cover rounded-xl border border-gray-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleIdPhotoRemove}
+                      className="absolute top-2 right-2 w-7 h-7 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors shadow"
+                    >
+                      <X size={14} />
+                    </button>
+                    <div className="mt-1.5 text-xs text-green-600 font-medium flex items-center gap-1">
+                      <CheckCircle2 size={12} /> ID photo captured — will be compressed &amp; saved
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {/* Camera capture (shows camera UI on mobile) */}
+                    <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors text-sm font-medium text-gray-700">
+                      <Camera size={16} className="text-primary" />
+                      Take Photo
+                      <input
+                        ref={cameraInputRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => e.target.files?.[0] && handleIdPhotoSelected(e.target.files[0])}
+                      />
+                    </label>
+                    {/* File upload fallback */}
+                    <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors text-sm font-medium text-gray-700">
+                      <Upload size={16} className="text-gray-500" />
+                      Upload from Gallery
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => e.target.files?.[0] && handleIdPhotoSelected(e.target.files[0])}
+                      />
+                    </label>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -236,7 +333,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
               </div>
               <div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-2">Bill of Sale Generated!</h3>
-                <p className="text-gray-500">The PDF has been saved to your File Cabinet.</p>
+                <p className="text-gray-500">The PDF has been saved to your File Cabinet.{buyerIdPhoto ? ' ID photo archived.' : ''}</p>
               </div>
               
               <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 w-full max-w-sm text-left space-y-4">
@@ -247,7 +344,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
                     checked={markAsSold}
                     onChange={(e) => setMarkAsSold(e.target.checked)}
                   />
-                  <span className="font-medium">Mark vehicle as "Sold"</span>
+                  <span className="font-medium">Mark vehicle as &quot;Sold&quot;</span>
                 </label>
               </div>
 
@@ -298,7 +395,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
                 }}
                 className="text-gray-500 font-medium hover:text-gray-900 px-4 py-2"
               >
-                Close & Return to Inventory
+                Close &amp; Return to Inventory
               </button>
           </div>
         )}

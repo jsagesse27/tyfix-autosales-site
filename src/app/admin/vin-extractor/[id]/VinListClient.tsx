@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Camera, Check, Copy, Download, Trash2, AlertCircle, Edit2, Loader2, Save } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Camera, Check, Copy, Download, Trash2, AlertCircle, Edit2, Loader2, Save, PackagePlus } from 'lucide-react';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import type { VinExtractionItem, VinExtractionList } from '@/lib/types';
 import { updateVinListItems, decodeVinExtracted } from './actions';
 
 export default function VinListClient({ list }: { list: VinExtractionList }) {
+  const router = useRouter();
   const [items, setItems] = useState<VinExtractionItem[]>(list.items || []);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editVinValue, setEditVinValue] = useState('');
@@ -186,6 +188,17 @@ export default function VinListClient({ list }: { list: VinExtractionList }) {
             className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50"
           >
             <Download size={16} /> Export to CSV
+          </button>
+
+          <button 
+            onClick={() => {
+              sessionStorage.setItem('vin-import-data', JSON.stringify(items));
+              router.push('/admin/inventory/batch');
+            }}
+            disabled={items.length === 0}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            <PackagePlus size={16} /> Import to Inventory
           </button>
         </div>
       </div>

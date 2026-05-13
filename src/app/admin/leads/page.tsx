@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Search } from 'lucide-react';
+import { Search, Trash2 } from 'lucide-react';
 import { timeAgo } from '@/lib/utils';
 import type { Lead } from '@/lib/types';
 
@@ -12,6 +12,8 @@ export default function AdminLeadsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
   const supabase = createClient();
 
   const loadLeads = async () => {
@@ -36,6 +38,40 @@ export default function AdminLeadsPage() {
   const updateStatus = async (id: string, status: string) => {
     await supabase.from('leads').update({ status }).eq('id', id);
     setLeads(leads.map((l) => l.id === id ? { ...l, status: status as Lead['status'] } : l));
+  };
+
+  const deleteSingleLead = async (id: string) => {
+    if (!confirm('Delete this lead? This cannot be undone.')) return;
+    await supabase.from('leads').delete().eq('id', id);
+    setLeads(prev => prev.filter(l => l.id !== id));
+    setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n; });
+  };
+
+  const deleteSelected = async () => {
+    if (selectedIds.size === 0) return;
+    if (!confirm(`Delete ${selectedIds.size} lead${selectedIds.size > 1 ? 's' : ''}? This cannot be undone.`)) return;
+    setDeleting(true);
+    const ids = Array.from(selectedIds);
+    await supabase.from('leads').delete().in('id', ids);
+    setLeads(prev => prev.filter(l => !selectedIds.has(l.id)));
+    setSelectedIds(new Set());
+    setDeleting(false);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filtered.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtered.map(l => l.id)));
+    }
   };
 
   const filtered = leads.filter((l) => {
@@ -86,6 +122,14 @@ export default function AdminLeadsPage() {
             <table className="w-full text-sm font-sans">
               <thead>
                 <tr className="text-left text-xs text-gray-400 uppercase border-b border-gray-100 bg-gray-50/50">
+                  <th className="p-4">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 accent-primary rounded cursor-pointer"
+                      checked={filtered.length > 0 && selectedIds.size === filtered.length}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
                   <th className="p-4 font-bold">Type</th>
                   <th className="p-4 font-bold">Name</th>
                   <th className="p-4 font-bold">Contact</th>
@@ -97,7 +141,15 @@ export default function AdminLeadsPage() {
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-slate-50/80 transition-colors group">
+                  <tr key={lead.id} className={`hover:bg-slate-50/80 transition-colors group ${selectedIds.has(lead.id) ? 'bg-blue-50/40' : ''}`}>
+                    <td className="p-4">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-primary rounded cursor-pointer"
+                        checked={selectedIds.has(lead.id)}
+                        onChange={() => toggleSelect(lead.id)}
+                      />
+                    </td>
                     <td className="p-4 whitespace-nowrap">
                       <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
                         lead.lead_type === 'trade-in' ? 'bg-amber-100 text-amber-700' :
@@ -133,12 +185,21 @@ export default function AdminLeadsPage() {
                     </td>
                     <td className="p-4 text-slate-400 whitespace-nowrap">{timeAgo(lead.created_at)}</td>
                     <td className="p-4 text-right">
-                      <button 
-                        onClick={() => setSelectedLead(lead)}
-                        className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-primary transition-all active:scale-95"
-                      >
-                        View Full
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <button 
+                          onClick={() => setSelectedLead(lead)}
+                          className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-primary transition-all active:scale-95"
+                        >
+                          View Full
+                        </button>
+                        <button
+                          onClick={() => deleteSingleLead(lead.id)}
+                          title="Delete lead"
+                          className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -149,6 +210,27 @@ export default function AdminLeadsPage() {
       </div>
 
       <p className="text-xs text-gray-400 text-center font-bold uppercase tracking-widest">{filtered.length} lead{filtered.length !== 1 ? 's' : ''} total</p>
+
+      {/* Bulk Delete Floating Bar */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-2xl border border-slate-700 animate-in slide-in-from-bottom duration-200">
+          <span className="text-sm font-bold">{selectedIds.size} lead{selectedIds.size > 1 ? 's' : ''} selected</span>
+          <button
+            onClick={deleteSelected}
+            disabled={deleting}
+            className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 text-white text-sm font-bold px-4 py-2 rounded-xl transition-colors disabled:opacity-60"
+          >
+            <Trash2 size={14} />
+            {deleting ? 'Deleting...' : 'Delete Selected'}
+          </button>
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="text-slate-400 hover:text-white text-xs font-medium transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       
       {/* Lead Details Modal */}
       {selectedLead && (

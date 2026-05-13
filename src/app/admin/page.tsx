@@ -1,23 +1,44 @@
-import { createClient } from '@/lib/supabase/server';
+'use client';
+
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
-import { Car, Users, TrendingUp, Plus, ArrowRight } from 'lucide-react';
+import { Car, Users, TrendingUp, Plus, ArrowRight, Trash2, Loader2 } from 'lucide-react';
 import { timeAgo } from '@/lib/utils';
 import type { Vehicle, Lead } from '@/lib/types';
 
-export default async function AdminDashboard() {
-  const supabase = await createClient();
+export default function AdminDashboard() {
+  const supabase = createClient();
+  const [loading, setLoading] = useState(true);
+  const [activeCount, setActiveCount] = useState(0);
+  const [featuredCount, setFeaturedCount] = useState(0);
+  const [totalLeads, setTotalLeads] = useState(0);
+  const [recentLeads, setRecentLeads] = useState<Lead[]>([]);
 
-  const [vehiclesRes, leadsRes, recentLeadsRes] = await Promise.all([
-    supabase.from('vehicles').select('id, listing_status, featured_label', { count: 'exact' }),
-    supabase.from('leads').select('id', { count: 'exact' }),
-    supabase.from('leads').select('*').order('created_at', { ascending: false }).limit(10),
-  ]);
+  const loadData = async () => {
+    setLoading(true);
+    const [vehiclesRes, leadsRes, recentLeadsRes] = await Promise.all([
+      supabase.from('vehicles').select('id, listing_status, featured_label'),
+      supabase.from('leads').select('id', { count: 'exact', head: true }),
+      supabase.from('leads').select('*').order('created_at', { ascending: false }).limit(10),
+    ]);
 
-  const vehicles = vehiclesRes.data || [];
-  const activeCount = vehicles.filter((v: { listing_status: string }) => v.listing_status === 'active').length;
-  const featuredCount = vehicles.filter((v: { featured_label: string | null }) => v.featured_label).length;
-  const totalLeads = leadsRes.count || 0;
-  const recentLeads = (recentLeadsRes.data as Lead[]) || [];
+    const vehicles = vehiclesRes.data || [];
+    setActiveCount(vehicles.filter((v: { listing_status: string }) => v.listing_status === 'active').length);
+    setFeaturedCount(vehicles.filter((v: { featured_label: string | null }) => v.featured_label).length);
+    setTotalLeads(leadsRes.count || 0);
+    setRecentLeads((recentLeadsRes.data as Lead[]) || []);
+    setLoading(false);
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const deleteLead = async (id: string) => {
+    if (!confirm('Delete this lead? This cannot be undone.')) return;
+    await supabase.from('leads').delete().eq('id', id);
+    setRecentLeads(prev => prev.filter(l => l.id !== id));
+    setTotalLeads(prev => Math.max(0, prev - 1));
+  };
 
   const stats = [
     { label: 'Active Vehicles', value: activeCount, icon: <Car size={24} />, color: 'bg-blue-50 text-blue-600', href: '/admin/inventory' },
@@ -42,19 +63,27 @@ export default async function AdminDashboard() {
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {stats.map((stat) => (
-          <Link key={stat.label} href={stat.href} className="admin-card hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500 font-medium">{stat.label}</p>
-                <p className="text-3xl font-black text-gray-900 mt-1">{stat.value}</p>
-              </div>
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}>
-                {stat.icon}
-              </div>
+        {loading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="admin-card animate-pulse">
+              <div className="h-12 bg-gray-100 rounded-xl" />
             </div>
-          </Link>
-        ))}
+          ))
+        ) : (
+          stats.map((stat) => (
+            <Link key={stat.label} href={stat.href} className="admin-card hover:shadow-md transition-shadow">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500 font-medium">{stat.label}</p>
+                  <p className="text-3xl font-black text-gray-900 mt-1">{stat.value}</p>
+                </div>
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${stat.color}`}>
+                  {stat.icon}
+                </div>
+              </div>
+            </Link>
+          ))
+        )}
       </div>
 
       {/* Recent Leads */}
@@ -66,7 +95,11 @@ export default async function AdminDashboard() {
           </Link>
         </div>
 
-        {recentLeads.length === 0 ? (
+        {loading ? (
+          <div className="flex items-center justify-center py-8 text-gray-400">
+            <Loader2 size={20} className="animate-spin mr-2" /> Loading leads...
+          </div>
+        ) : recentLeads.length === 0 ? (
           <p className="text-gray-400 text-sm py-8 text-center">No leads yet. They&apos;ll appear here once someone submits an inquiry.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -77,12 +110,13 @@ export default async function AdminDashboard() {
                   <th className="pb-3 pr-4 font-bold">Phone</th>
                   <th className="pb-3 pr-4 font-bold">Vehicle</th>
                   <th className="pb-3 pr-4 font-bold">Status</th>
-                  <th className="pb-3 font-bold">When</th>
+                  <th className="pb-3 pr-4 font-bold">When</th>
+                  <th className="pb-3 font-bold"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {recentLeads.map((lead) => (
-                  <tr key={lead.id} className="hover:bg-gray-50">
+                  <tr key={lead.id} className="hover:bg-gray-50 group">
                     <td className="py-3 pr-4 font-medium text-gray-900">{lead.name}</td>
                     <td className="py-3 pr-4 text-gray-600">{lead.phone || '—'}</td>
                     <td className="py-3 pr-4 text-gray-600 max-w-[200px] truncate">{lead.vehicle_of_interest || '—'}</td>
@@ -91,7 +125,16 @@ export default async function AdminDashboard() {
                         {lead.status}
                       </span>
                     </td>
-                    <td className="py-3 text-gray-400">{timeAgo(lead.created_at)}</td>
+                    <td className="py-3 pr-4 text-gray-400">{timeAgo(lead.created_at)}</td>
+                    <td className="py-3">
+                      <button
+                        onClick={() => deleteLead(lead.id)}
+                        title="Delete lead"
+                        className="opacity-0 group-hover:opacity-100 p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

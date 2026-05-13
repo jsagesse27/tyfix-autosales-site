@@ -144,6 +144,7 @@ export interface BillOfSale {
   pdf_storage_path: string;
   pdf_public_url: string;
   buyer_signature_data: string | null;
+  buyer_id_photo_url: string | null;
   created_at: string;
 }
 

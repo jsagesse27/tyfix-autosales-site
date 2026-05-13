@@ -257,7 +257,7 @@ export default function EditVehiclePage() {
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   
   useEffect(() => {
-    if (form.year && form.make && isNew) {
+    if (form.year && form.make) {
       const fetchModels = async () => {
         try {
           const res = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${form.make}/modelyear/${form.year}?format=json`);
@@ -277,7 +277,7 @@ export default function EditVehiclePage() {
     } else {
       setFetchedModels([]);
     }
-  }, [form.year, form.make, isNew]);
+  }, [form.year, form.make]);
 
   const handleVinLookup = async () => {
     if (!form.vin || form.vin.length < 11) {
@@ -353,6 +353,43 @@ export default function EditVehiclePage() {
   useEffect(() => {
     if (!isNew && !isBatch) loadVehicle();
     if (isNew) loadNewVehicleDefaults();
+    if (isBatch) {
+      // Check for VIN import data from VIN Extractor
+      try {
+        const raw = sessionStorage.getItem('vin-import-data');
+        if (raw) {
+          const vinItems: { vin: string; make: string; model: string; year: string }[] = JSON.parse(raw);
+          sessionStorage.removeItem('vin-import-data');
+          const importRows: BatchRow[] = vinItems
+            .filter(item => item.vin && item.vin.length >= 11)
+            .map(item => ({
+              id: crypto.randomUUID(),
+              vin: item.vin,
+              year: item.year || '2012',
+              make: item.make || 'Honda',
+              model: item.model || '',
+              trim: '',
+              mileage: '100000',
+              price: '0',
+              body_type: 'Sedan',
+              transmission: 'Automatic',
+              fuel_type: 'Gasoline',
+              drivetrain: 'FWD',
+              exterior_color: '',
+              interior_color: '',
+              listing_status: DEFAULT_LISTING_STATUS,
+              engine: '',
+              cylinders: '',
+              doors: '4',
+              condition_notes: '',
+              stock_number: '',
+            }));
+          if (importRows.length > 0) setBatchRows(importRows);
+        }
+      } catch {
+        // Ignore parse errors
+      }
+    }
   }, [params.id]);
 
   const loadNewVehicleDefaults = async () => {
@@ -594,6 +631,45 @@ export default function EditVehiclePage() {
     newPhotos.splice(targetIndex, 0, moved);
 
     setNewVehiclePhotos(newPhotos);
+  };
+
+  // Touch drag-and-drop state
+  const [touchDragIndex, setTouchDragIndex] = useState<number | null>(null);
+  const touchDragTimeout = React.useRef<NodeJS.Timeout | null>(null);
+
+  const handleTouchStart = (index: number) => (e: React.TouchEvent) => {
+    touchDragTimeout.current = setTimeout(() => {
+      setTouchDragIndex(index);
+    }, 300);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchDragIndex === null) return;
+    e.preventDefault();
+  };
+
+  const handleTouchEnd = (targetIndex: number) => (e: React.TouchEvent) => {
+    if (touchDragTimeout.current) clearTimeout(touchDragTimeout.current);
+    if (touchDragIndex === null || touchDragIndex === targetIndex) {
+      setTouchDragIndex(null);
+      return;
+    }
+    // Perform same reorder as mouse drag
+    const sourceIndex = touchDragIndex;
+    setTouchDragIndex(null);
+    if (isNew) {
+      const newPhotos = [...newVehiclePhotos];
+      const [moved] = newPhotos.splice(sourceIndex, 1);
+      newPhotos.splice(targetIndex, 0, moved);
+      setNewVehiclePhotos(newPhotos);
+    } else {
+      const newPhotos = [...photos];
+      const [moved] = newPhotos.splice(sourceIndex, 1);
+      newPhotos.splice(targetIndex, 0, moved);
+      setPhotos(newPhotos);
+      // Persist sort order
+      Promise.all(newPhotos.map((p, i) => supabase.from('vehicle_photos').update({ sort_order: i }).eq('id', p.id)));
+    }
   };
 
   const handleDropFiles = async (e: React.DragEvent) => {
@@ -875,12 +951,17 @@ export default function EditVehiclePage() {
             </table>
           </div>
 
-          <button
-            onClick={() => setBatchRows((prev) => [...prev, emptyBatchRow()])}
-            className="mt-4 flex items-center gap-2 text-primary font-bold text-sm hover:underline"
-          >
-            <Plus size={16} /> Add Another Row
-          </button>
+          <div className="mt-4 flex items-center justify-between">
+            <button
+              onClick={() => setBatchRows((prev) => [...prev, emptyBatchRow()])}
+              className="flex items-center gap-2 text-primary font-bold text-sm hover:underline"
+            >
+              <Plus size={16} /> Add Another Row
+            </button>
+            <button onClick={handleBatchSave} disabled={saving} className="btn-admin">
+              <Save size={16} /> {saving ? (batchStatus || `Saving ${batchSaved}/${batchRows.filter(r => r.model).length}...`) : `Save ${batchRows.filter(r => r.model).length} Vehicles`}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -1081,11 +1162,16 @@ export default function EditVehiclePage() {
                 onDragStart={(e) => handleDragStart(e, i)}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDropReorder(e, i)}
-                className="relative group rounded-lg overflow-hidden border border-gray-200 cursor-move"
+                onTouchStart={handleTouchStart(i)}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd(i)}
+                className={`relative group rounded-lg overflow-hidden border cursor-move transition-transform ${
+                  touchDragIndex === i ? 'border-primary scale-105 shadow-lg z-10' : 'border-gray-200'
+                }`}
               >
                 <img src={getOptimizedImageUrl(photo.public_url)} alt={`Photo ${i + 1}`} className="w-full h-28 object-cover pointer-events-none" />
                 {i === 0 && <span className="absolute top-1 left-1 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">HERO</span>}
-                <button type="button" onClick={(e) => { e.preventDefault(); deletePhoto(photo); }} className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                <button type="button" onClick={(e) => { e.preventDefault(); deletePhoto(photo); }} className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity z-10">
                   <X size={12} />
                 </button>
               </div>
@@ -1103,11 +1189,16 @@ export default function EditVehiclePage() {
                 onDragStart={(e) => handleDragStart(e, i)}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDropReorderNew(e, i)}
-                className="relative group rounded-lg overflow-hidden border border-gray-200 cursor-move"
+                onTouchStart={handleTouchStart(i)}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd(i)}
+                className={`relative group rounded-lg overflow-hidden border cursor-move transition-transform ${
+                  touchDragIndex === i ? 'border-primary scale-105 shadow-lg z-10' : 'border-gray-200'
+                }`}
               >
                 <img src={URL.createObjectURL(f)} alt={`Queued ${i + 1}`} className="w-full h-28 object-cover pointer-events-none" />
                 {i === 0 && <span className="absolute top-1 left-1 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">HERO</span>}
-                <button type="button" onClick={(e) => { e.preventDefault(); setNewVehiclePhotos(prev => prev.filter((_, idx) => idx !== i)); }} className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                <button type="button" onClick={(e) => { e.preventDefault(); setNewVehiclePhotos(prev => prev.filter((_, idx) => idx !== i)); }} className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity z-10">
                   <X size={12} />
                 </button>
                 <div className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[10px] text-center py-0.5">Queued</div>

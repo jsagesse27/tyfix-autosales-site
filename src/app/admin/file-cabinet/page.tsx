@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Search, Download, Trash2, FileText } from 'lucide-react';
+import { Search, Download, Trash2, FileText, IdCard } from 'lucide-react';
 import { formatPrice, getOptimizedImageUrl } from '@/lib/utils';
 import type { BillOfSale } from '@/lib/types';
 
@@ -129,6 +129,17 @@ export default function FileCabinetPage() {
                         >
                           <Download size={18} />
                         </a>
+                        {bill.buyer_id_photo_url && (
+                          <a 
+                            href={bill.buyer_id_photo_url} 
+                            target="_blank" 
+                            rel="noreferrer"
+                            className="p-2 text-gray-500 hover:text-amber-600 rounded-lg hover:bg-amber-50 transition-colors"
+                            title="View Customer ID Photo"
+                          >
+                            <IdCard size={18} />
+                          </a>
+                        )}
                         <button 
                           onClick={() => deleteBill(bill.id, bill.pdf_storage_path)} 
                           className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
