@@ -2,11 +2,15 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createClient } from '@/lib/supabase/server';
 
-// Make sure to configure RESEND_API_KEY in Vercel environment variables
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 export async function POST(req: Request) {
   try {
+    // Lazy-initialize Resend inside the handler so the build doesn't crash
+    // when RESEND_API_KEY isn't available during static page collection.
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: 'Email service not configured' }, { status: 500 });
+    }
+    const resend = new Resend(apiKey);
     const body = await req.json();
     const { to, buyerName, vehicleTitle, pdfUrl } = body;
 
