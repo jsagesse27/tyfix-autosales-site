@@ -11,21 +11,31 @@ interface SignaturePadProps {
 
 export default function SignaturePad({ onSignatureChange, initialSignature }: SignaturePadProps) {
   const sigCanvas = useRef<SignatureCanvas>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const [hasSignature, setHasSignature] = useState(!!initialSignature);
 
-  // Resize canvas correctly to prevent blurry signatures
+  // Resize canvas correctly to prevent blurry and massive signatures
   useEffect(() => {
     const handleResize = () => {
-      if (sigCanvas.current) {
-        // We only want to resize the internal canvas, but keep the drawing if possible.
-        // signature_pad handles its own data scaling nicely.
+      if (wrapperRef.current && sigCanvas.current) {
+        const canvas = sigCanvas.current.getCanvas();
+        // Save current data
         const data = sigCanvas.current.toData();
+        
+        // Match internal resolution to actual CSS layout size
+        canvas.width = wrapperRef.current.offsetWidth;
+        canvas.height = wrapperRef.current.offsetHeight;
+        
         sigCanvas.current.clear();
         if (data && data.length > 0) {
           sigCanvas.current.fromData(data);
         }
       }
     };
+
+    // Run once to set initial resolution properly
+    handleResize();
+
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -53,16 +63,17 @@ export default function SignaturePad({ onSignatureChange, initialSignature }: Si
   };
 
   return (
-    <div className="relative border-2 border-gray-200 border-dashed rounded-xl overflow-hidden bg-white group hover:border-gray-300 transition-colors w-full h-40 md:h-48">
+    <div ref={wrapperRef} className="relative border-2 border-gray-200 border-dashed rounded-xl overflow-hidden bg-white group hover:border-gray-300 transition-colors w-full h-40 md:h-48">
       <SignatureCanvas
         ref={sigCanvas}
         onEnd={handleEnd}
         penColor="black"
         velocityFilterWeight={0.7}
-        minWidth={1.5}
-        maxWidth={3.5}
+        minWidth={1}
+        maxWidth={2.5}
         canvasProps={{
-          className: 'w-full h-full cursor-crosshair touch-none',
+          style: { width: '100%', height: '100%' },
+          className: 'cursor-crosshair touch-none',
         }}
       />
       
