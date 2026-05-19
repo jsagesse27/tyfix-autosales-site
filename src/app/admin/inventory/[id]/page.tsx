@@ -536,6 +536,7 @@ export default function EditVehiclePage() {
     for (let i = 0; i < valid.length; i++) {
       const r = valid[i];
       setBatchStatus(`Saving ${r.year} ${r.make} ${r.model}...`);
+      const newStockNumber = (() => { const n = getNextStockNumber(usedNums); usedNums.add(n); return `TF-${n.toString().padStart(3, '0')}`; })();
       const { data, error } = await supabase.from('vehicles').insert({
         vin: r.vin || null,
         year: r.year, make: r.make, model: r.model, trim: r.trim || null,
@@ -548,14 +549,14 @@ export default function EditVehiclePage() {
         cylinders: r.cylinders || null,
         doors: parseInt(r.doors) || 4,
         condition_notes: r.condition_notes || null,
-        stock_number: (() => { const n = getNextStockNumber(usedNums); usedNums.add(n); return `TF-${n.toString().padStart(3, '0')}`; })(),
+        stock_number: newStockNumber,
         listing_status: r.listing_status,
         slug: generateVehicleSlug({
           year: r.year,
           make: r.make,
           model: r.model,
           trim: r.trim || null,
-          stock_number: r.stock_number || null,
+          stock_number: newStockNumber,
         }),
       }).select().single();
 
