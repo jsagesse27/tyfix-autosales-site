@@ -59,7 +59,7 @@ interface BatchRow {
   mileage: string; price: string; body_type: string; transmission: string;
   fuel_type: string; drivetrain: string; exterior_color: string; interior_color: string;
   listing_status: string; engine: string; cylinders: string;
-  doors: string; condition_notes: string; stock_number: string;
+  doors: string; condition_notes: string;
 }
 
 const emptyBatchRow = (): BatchRow => ({
@@ -68,7 +68,7 @@ const emptyBatchRow = (): BatchRow => ({
   mileage: '100000', price: '5000', body_type: 'Sedan', transmission: 'Automatic',
   fuel_type: 'Gasoline', drivetrain: 'FWD', exterior_color: '', interior_color: '',
   listing_status: 'active', engine: '', cylinders: '',
-  doors: '4', condition_notes: '', stock_number: '',
+  doors: '4', condition_notes: '',
 });
 
 export default function EditVehiclePage() {
@@ -133,7 +133,6 @@ export default function EditVehiclePage() {
           cylinders: res.cylinders || '',
           doors: res.doors || '4', 
           condition_notes: '', 
-          stock_number: '',
         });
         existingVins.add(res.vin);
       });
@@ -382,7 +381,6 @@ export default function EditVehiclePage() {
               cylinders: '',
               doors: '4',
               condition_notes: '',
-              stock_number: '',
             }));
           if (importRows.length > 0) setBatchRows(importRows);
         }
@@ -393,27 +391,37 @@ export default function EditVehiclePage() {
   }, [params.id]);
 
   const loadNewVehicleDefaults = async () => {
+    // Find the highest numeric stock number across ALL vehicles (not just most recent)
+    // to avoid gaps breaking the sequence
     const { data } = await supabase
       .from('vehicles')
       .select('stock_number')
-      .not('stock_number', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(1);
+      .not('stock_number', 'is', null);
       
-    let nextNum = 1;
-    if (data && data.length > 0 && data[0].stock_number) {
-      const match = data[0].stock_number.match(/\d+$/);
-      if (match) {
-        nextNum = parseInt(match[0], 10) + 1;
+    let maxNum = 0;
+    if (data) {
+      for (const row of data) {
+        const match = row.stock_number?.match(/(\d+)$/);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
       }
     }
     
     setForm(prev => ({ 
       ...prev, 
-      stock_number: `TF-${nextNum.toString().padStart(3, '0')}`,
+      stock_number: `TF-${(maxNum + 1).toString().padStart(3, '0')}`,
       listing_status: 'active',
       inspection_status: 'pass'
     }));
+  };
+
+  // Returns the next available stock number given a set of already-used numbers
+  const getNextStockNumber = (usedNums: Set<number>): number => {
+    let n = 1;
+    while (usedNums.has(n)) n++;
+    return n;
   };
 
   const loadVehicle = async () => {
@@ -514,6 +522,17 @@ export default function EditVehiclePage() {
     setBatchSaved(0);
     const valid = batchRows.filter((r) => r.model.trim() !== '');
     const failed: string[] = [];
+
+    // Auto-generate stock numbers: find highest existing number first
+    const { data: existingStockData } = await supabase
+      .from('vehicles')
+      .select('stock_number')
+      .not('stock_number', 'is', null);
+    const usedNums = new Set<number>();
+    for (const row of existingStockData || []) {
+      const match = row.stock_number?.match(/(\d+)$/);
+      if (match) usedNums.add(parseInt(match[1], 10));
+    }
     for (let i = 0; i < valid.length; i++) {
       const r = valid[i];
       setBatchStatus(`Saving ${r.year} ${r.make} ${r.model}...`);
@@ -529,7 +548,7 @@ export default function EditVehiclePage() {
         cylinders: r.cylinders || null,
         doors: parseInt(r.doors) || 4,
         condition_notes: r.condition_notes || null,
-        stock_number: r.stock_number || null,
+        stock_number: (() => { const n = getNextStockNumber(usedNums); usedNums.add(n); return `TF-${n.toString().padStart(3, '0')}`; })(),
         listing_status: r.listing_status,
         slug: generateVehicleSlug({
           year: r.year,
@@ -834,7 +853,7 @@ export default function EditVehiclePage() {
                   <th className="py-2 px-2 text-left">Trim</th>
                   <th className="py-2 px-2 text-left">Price</th>
                   <th className="py-2 px-2 text-left">Mileage</th>
-                  <th className="py-2 px-2 text-left">Stock #</th>
+
                   <th className="py-2 px-2 text-left">Body</th>
                   <th className="py-2 px-2 text-left">Trans.</th>
                   <th className="py-2 px-2 text-left">Engine</th>
@@ -878,9 +897,7 @@ export default function EditVehiclePage() {
                     <td className="py-1 px-1">
                       <input className={`input-field !py-1.5 text-xs w-24 ${parseInt(row.mileage) === 0 || row.mileage === '100000' ? 'border-amber-400 bg-amber-50' : ''}`} type="number" value={row.mileage} onChange={(e) => updateBatchRow(row.id, 'mileage', e.target.value)} />
                     </td>
-                    <td className="py-1 px-1">
-                      <input className="input-field !py-1.5 text-xs w-24 uppercase" value={row.stock_number || ''} onChange={(e) => updateBatchRow(row.id, 'stock_number', e.target.value.toUpperCase())} placeholder="TF-XXX" />
-                    </td>
+
                     <td className="py-1 px-1">
                       <select className="input-field !py-1.5 text-xs w-28" value={row.body_type} onChange={(e) => updateBatchRow(row.id, 'body_type', e.target.value)}>
                         {BODY_TYPES.map((b) => <option key={b} value={b}>{b}</option>)}
@@ -1048,7 +1065,15 @@ export default function EditVehiclePage() {
           <SelectField label="Interior Color" value={form.interior_color} onChange={(v) => u('interior_color', v)} options={['', ...INTERIOR_COLORS].map(c => ({ value: c, label: c || '—' }))} />
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Stock #</label>
-            <input className="input-field" value={form.stock_number} onChange={(e) => u('stock_number', e.target.value)} placeholder="TF-001" />
+            {isNew ? (
+              <div className="input-field bg-gray-50 text-gray-400 cursor-not-allowed select-none">
+                Auto-assigned on save
+              </div>
+            ) : (
+              <div className="input-field bg-gray-50 font-mono font-bold text-gray-700 select-all">
+                {form.stock_number || '—'}
+              </div>
+            )}
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">VIN</label>
