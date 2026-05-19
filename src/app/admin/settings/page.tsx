@@ -174,6 +174,23 @@ export default function AdminSettingsPage() {
               </div>
             </div>
           </div>
+
+          <div className="admin-card md:col-span-2">
+            <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">Email Templates</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-500 mb-1 font-mono uppercase tracking-tighter">Bill of Sale Subject</label>
+                <input className="input-field" value={settings.email_template_bos_subject || ''} onChange={(e) => u('email_template_bos_subject', e.target.value)} placeholder="Your Bill of Sale — {Vehicle}" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 mb-1 font-mono uppercase tracking-tighter">Bill of Sale Body</label>
+                <textarea className="input-field min-h-[100px]" value={settings.email_template_bos_body || ''} onChange={(e) => u('email_template_bos_body', e.target.value)} placeholder="Thank you for your business!..." />
+                <div className="text-[10px] text-gray-400 mt-2 font-mono">
+                  Available variables: <span className="bg-gray-100 text-gray-600 px-1 py-0.5 rounded">{'{BuyerName}'}</span>, <span className="bg-gray-100 text-gray-600 px-1 py-0.5 rounded">{'{Vehicle}'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

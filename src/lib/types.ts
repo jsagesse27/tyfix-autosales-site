@@ -114,6 +114,8 @@ export interface SiteSettings {
   admin_pin: string | null;
   inactivity_timeout_minutes: number;
   lock_failures: number;
+  email_template_bos_subject: string | null;
+  email_template_bos_body: string | null;
   updated_at: string;
 }
 
