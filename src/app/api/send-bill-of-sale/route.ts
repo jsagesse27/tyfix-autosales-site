@@ -31,7 +31,11 @@ export async function POST(req: Request) {
               Download Bill of Sale PDF
             </a>
           </p>
-          <p>If you have any questions, feel free to reply to this email or call us.</p>
+          <div style="margin-top: 30px; padding: 15px; background-color: #f9f9f9; border-left: 4px solid #d1d5db; border-radius: 4px; font-size: 14px;">
+            <strong>Please do not reply to this email.</strong><br/>
+            This is a send-only address and we will not receive your message.<br/><br/>
+            If you have any questions, please contact us via phone, text, or email us directly at <strong><a href="mailto:tyfixautosales@gmail.com" style="color: #2563eb;">tyfixautosales@gmail.com</a></strong>.
+          </div>
           <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;" />
           <p style="font-size: 12px; color: #888;">
             TyFix Auto Sales<br/>
