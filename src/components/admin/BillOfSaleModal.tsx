@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { X, FileText, Download, CheckCircle2, Camera, Upload, Trash2, IdCard } from 'lucide-react';
+import { X, FileText, Download, CheckCircle2, Camera, Upload, Trash2, IdCard, Mail } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import SignaturePad from './SignaturePad';
 import AddressAutocomplete from './AddressAutocomplete';
@@ -26,6 +26,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
   // Form State
   const [salePrice, setSalePrice] = useState(vehicle.price.toString());
   const [buyerName, setBuyerName] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [buyerAddress, setBuyerAddress] = useState('');
   const [buyerSignature, setBuyerSignature] = useState<string | null>(null);
@@ -39,6 +40,8 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
   // Final confirmation step features
   const [markAsSold, setMarkAsSold] = useState(true);
   const [generatedPdfUrl, setGeneratedPdfUrl] = useState<string | null>(null);
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
 
   useEffect(() => {
     async function loadSettings() {
@@ -135,6 +138,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
         vehicle_color: vehicle.exterior_color,
         vehicle_price: vehicle.price,
         buyer_name: buyerName,
+        buyer_email: buyerEmail,
         buyer_phone: buyerPhone,
         buyer_address: buyerAddress,
         sale_price: parseInt(salePrice) || 0,
@@ -164,6 +168,32 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
   const handleDownload = () => {
     if (generatedPdfUrl) {
       window.open(generatedPdfUrl, '_blank');
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!buyerEmail || !generatedPdfUrl) return;
+    
+    setEmailSending(true);
+    try {
+      const res = await fetch('/api/send-bill-of-sale', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: buyerEmail,
+          buyerName,
+          vehicleTitle: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+          pdfUrl: generatedPdfUrl,
+        }),
+      });
+
+      if (!res.ok) throw new Error('Failed to send email');
+      setEmailSent(true);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to send email. Please try downloading and sending manually.');
+    } finally {
+      setEmailSending(false);
     }
   };
 
@@ -230,6 +260,16 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
                   onChange={(e) => setBuyerName(e.target.value)}
                   placeholder="John Doe"
                   required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-gray-700 mb-1">Buyer Email</label>
+                <input
+                  type="email"
+                  className="input-field"
+                  value={buyerEmail}
+                  onChange={(e) => setBuyerEmail(e.target.value)}
+                  placeholder="john@example.com"
                 />
               </div>
               <div>
@@ -348,9 +388,26 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
                 </label>
               </div>
 
-              <button onClick={handleDownload} className="btn-primary w-full max-w-sm flex items-center justify-center gap-2 py-3">
-                <Download size={20} /> Download PDF
-              </button>
+              <div className="flex gap-3 w-full max-w-sm">
+                <button onClick={handleDownload} className="btn-secondary flex-1 flex items-center justify-center gap-2 py-3 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium rounded-xl transition-colors">
+                  <Download size={20} /> Download PDF
+                </button>
+                {buyerEmail && (
+                  <button 
+                    onClick={handleSendEmail} 
+                    disabled={emailSending || emailSent}
+                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-medium transition-colors text-white ${emailSent ? 'bg-green-500' : 'btn-primary'}`}
+                  >
+                    {emailSending ? (
+                      <span className="flex items-center gap-2"><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"/> Sending...</span>
+                    ) : emailSent ? (
+                      <span className="flex items-center gap-2"><CheckCircle2 size={20} /> Sent!</span>
+                    ) : (
+                      <span className="flex items-center gap-2"><Mail size={20} /> Email PDF</span>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

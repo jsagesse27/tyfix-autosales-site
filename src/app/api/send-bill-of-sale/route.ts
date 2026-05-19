@@ -1,0 +1,49 @@
+import { NextResponse } from 'next/server';
+import { Resend } from 'resend';
+
+// Make sure to configure RESEND_API_KEY in Vercel environment variables
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { to, buyerName, vehicleTitle, pdfUrl } = body;
+
+    if (!to || !pdfUrl || !vehicleTitle) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    // You MUST verify tyfixautosales.com in Resend to send from this address.
+    // Replace this with your verified domain email.
+    const senderEmail = 'sales@tyfixautosales.com';
+
+    const data = await resend.emails.send({
+      from: `TyFix Auto Sales <${senderEmail}>`,
+      to,
+      subject: `Your Bill of Sale — ${vehicleTitle}`,
+      html: `
+        <div style="font-family: sans-serif; max-w: 600px; margin: 0 auto; color: #333;">
+          <h1 style="color: #111;">Thank you for your business!</h1>
+          <p>Hi ${buyerName || 'Customer'},</p>
+          <p>Attached is the link to download your official Bill of Sale for the <strong>${vehicleTitle}</strong>.</p>
+          <p style="margin: 30px 0;">
+            <a href="${pdfUrl}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+              Download Bill of Sale PDF
+            </a>
+          </p>
+          <p>If you have any questions, feel free to reply to this email or call us.</p>
+          <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;" />
+          <p style="font-size: 12px; color: #888;">
+            TyFix Auto Sales<br/>
+            This link is secure and unique to your purchase.
+          </p>
+        </div>
+      `,
+    });
+
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    console.error('Failed to send email via Resend:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

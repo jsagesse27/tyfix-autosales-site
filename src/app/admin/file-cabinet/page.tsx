@@ -114,6 +114,8 @@ export default function FileCabinetPage() {
                     <td className="p-4">
                       <div className="font-medium text-gray-900">{bill.buyer_name}</div>
                       {bill.buyer_phone && <div className="text-xs text-gray-500">{bill.buyer_phone}</div>}
+                      {bill.buyer_email && <div className="text-xs text-gray-500">{bill.buyer_email}</div>}
+                      {bill.buyer_address && <div className="text-xs text-gray-400 mt-0.5 truncate max-w-[200px]" title={bill.buyer_address}>{bill.buyer_address}</div>}
                     </td>
                     <td className="p-4 font-bold text-gray-900">
                       {formatPrice(bill.sale_price)}

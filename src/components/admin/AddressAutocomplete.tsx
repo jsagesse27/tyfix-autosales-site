@@ -30,13 +30,13 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
     setLoading(true);
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&limit=6&q=${encodeURIComponent(query)}`,
+        `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=us&limit=6&email=tyfixautosales@gmail.com&q=${encodeURIComponent(query)}`,
         { headers: { 'Accept-Language': 'en-US' } }
       );
       if (res.ok) {
         const data: NominatimResult[] = await res.json();
         setSuggestions(data);
-        setOpen(data.length > 0);
+        setOpen(true);
       }
     } catch {
       // Silently fail — user can still type freely
@@ -49,7 +49,7 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
     const val = e.target.value;
     onChange(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchSuggestions(val), 300);
+    debounceRef.current = setTimeout(() => fetchSuggestions(val), 1000); // Respect 1 req/s rate limit
   };
 
   const handleSelect = (displayName: string) => {
@@ -85,17 +85,21 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
           <div className="w-4 h-4 border-2 border-gray-300 border-t-primary rounded-full animate-spin" />
         </div>
       )}
-      {open && suggestions.length > 0 && (
+      {open && (
         <ul className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden text-sm max-h-56 overflow-y-auto">
-          {suggestions.map((s) => (
-            <li
-              key={s.place_id}
-              onMouseDown={(e) => { e.preventDefault(); handleSelect(s.display_name); }}
-              className="px-4 py-2.5 cursor-pointer hover:bg-primary/5 hover:text-primary transition-colors border-b border-gray-50 last:border-0 leading-snug"
-            >
-              {s.display_name}
-            </li>
-          ))}
+          {suggestions.length > 0 ? (
+            suggestions.map((s) => (
+              <li
+                key={s.place_id}
+                onMouseDown={(e) => { e.preventDefault(); handleSelect(s.display_name); }}
+                className="px-4 py-2.5 cursor-pointer hover:bg-primary/5 hover:text-primary transition-colors border-b border-gray-50 last:border-0 leading-snug"
+              >
+                {s.display_name}
+              </li>
+            ))
+          ) : (
+            <li className="px-4 py-3 text-gray-500 italic text-center">No suggestions found</li>
+          )}
           <li className="px-3 py-1.5 text-[10px] text-gray-400 text-right bg-gray-50">
             Powered by OpenStreetMap
           </li>

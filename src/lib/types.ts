@@ -137,6 +137,7 @@ export interface BillOfSale {
   vehicle_color: string | null;
   vehicle_price: number;
   buyer_name: string;
+  buyer_email: string | null;
   buyer_phone: string | null;
   buyer_address: string | null;
   sale_price: number;
