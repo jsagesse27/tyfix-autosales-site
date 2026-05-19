@@ -13,23 +13,32 @@ export default function SignaturePad({ onSignatureChange, initialSignature }: Si
   const sigCanvas = useRef<SignatureCanvas>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [hasSignature, setHasSignature] = useState(!!initialSignature);
+  const [dimensions, setDimensions] = useState({ width: 400, height: 160 });
 
   // Resize canvas correctly to prevent blurry and massive signatures
   useEffect(() => {
     const handleResize = () => {
-      if (wrapperRef.current && sigCanvas.current) {
-        const canvas = sigCanvas.current.getCanvas();
+      if (wrapperRef.current) {
         // Save current data
-        const data = sigCanvas.current.toData();
+        const data = sigCanvas.current?.toData();
         
-        // Match internal resolution to actual CSS layout size
-        canvas.width = wrapperRef.current.offsetWidth;
-        canvas.height = wrapperRef.current.offsetHeight;
+        // Update dimensions state which will re-render the canvas with correct attributes
+        setDimensions({
+          width: wrapperRef.current.offsetWidth,
+          height: wrapperRef.current.offsetHeight,
+        });
         
-        sigCanvas.current.clear();
-        if (data && data.length > 0) {
-          sigCanvas.current.fromData(data);
-        }
+        // Use a short timeout to restore data after React re-renders the canvas with new dimensions
+        setTimeout(() => {
+          if (sigCanvas.current) {
+            sigCanvas.current.clear();
+            if (data && data.length > 0) {
+              sigCanvas.current.fromData(data);
+            } else if (initialSignature && !hasSignature) {
+              sigCanvas.current.fromDataURL(initialSignature);
+            }
+          }
+        }, 10);
       }
     };
 
@@ -38,14 +47,7 @@ export default function SignaturePad({ onSignatureChange, initialSignature }: Si
 
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  useEffect(() => {
-    if (initialSignature && sigCanvas.current) {
-      sigCanvas.current.fromDataURL(initialSignature);
-      setHasSignature(true);
-    }
-  }, [initialSignature]);
+  }, [initialSignature, hasSignature]);
 
   const handleEnd = () => {
     if (sigCanvas.current && !sigCanvas.current.isEmpty()) {
@@ -72,7 +74,8 @@ export default function SignaturePad({ onSignatureChange, initialSignature }: Si
         minWidth={1}
         maxWidth={2.5}
         canvasProps={{
-          style: { width: '100%', height: '100%' },
+          width: dimensions.width,
+          height: dimensions.height,
           className: 'cursor-crosshair touch-none',
         }}
       />
