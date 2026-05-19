@@ -17,15 +17,24 @@ export function generateVehicleSlug(vehicle: {
     vehicle.stock_number,
   ];
 
-  return parts
+  let slug = parts
     .filter(Boolean)
     .join('-')
     .toLowerCase()
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9-]/g, '')
     .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 75); // Keep URLs under 75 characters
+    .replace(/^-|-$/g, '');
+
+  // Append a short random suffix to guarantee uniqueness when stock_number
+  // is missing (two "2013-nissan-altima" entries would otherwise collide on
+  // the UNIQUE constraint).
+  if (!vehicle.stock_number) {
+    const suffix = Math.random().toString(36).slice(2, 6);
+    slug = `${slug}-${suffix}`;
+  }
+
+  return slug.slice(0, 75); // Keep URLs under 75 characters
 }
 
 /**

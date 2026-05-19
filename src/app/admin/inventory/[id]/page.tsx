@@ -411,7 +411,7 @@ export default function EditVehiclePage() {
     setForm(prev => ({ 
       ...prev, 
       stock_number: `TF-${nextNum.toString().padStart(3, '0')}`,
-      listing_status: DEFAULT_LISTING_STATUS,
+      listing_status: 'active',
       inspection_status: 'pass'
     }));
   };
@@ -469,7 +469,12 @@ export default function EditVehiclePage() {
 
     if (isNew) {
       const { data, error } = await supabase.from('vehicles').insert(payload).select().single();
-      if (!error && data) {
+      if (error) {
+        alert(`❌ Failed to save vehicle: ${error.message}`);
+        setSaving(false);
+        return;
+      }
+      if (data) {
         if (newVehiclePhotos.length > 0) {
           for (let i = 0; i < newVehiclePhotos.length; i++) {
             const rawFile = newVehiclePhotos[i];
@@ -492,7 +497,12 @@ export default function EditVehiclePage() {
         router.refresh();
       }
     } else {
-      await supabase.from('vehicles').update(payload).eq('id', params.id);
+      const { error } = await supabase.from('vehicles').update(payload).eq('id', params.id);
+      if (error) {
+        alert(`❌ Failed to update vehicle: ${error.message}`);
+        setSaving(false);
+        return;
+      }
       await clearCacheByKey('vehicles');
     }
     setSaving(false);
@@ -503,6 +513,7 @@ export default function EditVehiclePage() {
     setSaving(true);
     setBatchSaved(0);
     const valid = batchRows.filter((r) => r.model.trim() !== '');
+    const failed: string[] = [];
     for (let i = 0; i < valid.length; i++) {
       const r = valid[i];
       setBatchStatus(`Saving ${r.year} ${r.make} ${r.model}...`);
@@ -528,6 +539,10 @@ export default function EditVehiclePage() {
           stock_number: r.stock_number || null,
         }),
       }).select().single();
+
+      if (error) {
+        failed.push(`${r.year} ${r.make} ${r.model}: ${error.message}`);
+      }
 
       // Upload photos for this vehicle
       if (!error && data) {
@@ -556,6 +571,9 @@ export default function EditVehiclePage() {
     await clearCacheByKey('vehicles');
     setBatchStatus('');
     setSaving(false);
+    if (failed.length > 0) {
+      alert(`⚠️ ${failed.length} vehicle(s) failed to save:\n\n${failed.join('\n')}`);
+    }
     router.push('/admin/inventory');
     router.refresh();
   };
