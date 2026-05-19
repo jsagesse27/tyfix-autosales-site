@@ -20,7 +20,7 @@ export const changelogs: ChangelogItem[] = [
     date: 'May 19, 2026',
     target: 'Executive Leadership',
     title: 'Full-Circle Digital Sales Workflow, Lead Tools & Inventory Reliability',
-    summary: 'A comprehensive day of platform hardening covering six distinct areas: automated Bill of Sale email delivery, dynamic email templates, a professional-grade signature upgrade, a full lead management overhaul with bulk delete, bulletproof inventory saving, and a compliance-ready ID photo viewer in the File Cabinet.',
+    summary: 'A comprehensive day of platform hardening covering three distinct areas: automated Bill of Sale email delivery, dynamic email templates, and a professional-grade signature upgrade.',
     sections: [
       {
         title: '1. Digital Delivery & Customer Communications',
@@ -50,49 +50,15 @@ export const changelogs: ChangelogItem[] = [
           {
             action: 'Signature Pad Engine Upgrade: Replaced the basic canvas drawing implementation with react-signature-canvas, delivering velocity-based stroke pressure simulation and smooth, professional-grade digital signatures.',
             explanation: 'The signature box now draws like a real pen on paper instead of a mouse drag. Signatures look clean and professional on the printed Bill of Sale rather than jagged and blocky. Increases buyer confidence in the document.'
-          },
-          {
-            action: 'Full Customer Profile in Bill of Sale Workflow: Surfaced address, email, and full contact details in the buyer information step of the document generation process.',
-            explanation: 'All the buyer\'s info — address, email, phone — is now captured in one consolidated screen during the paperwork process. Nothing gets missed or has to be looked up separately.'
           }
         ]
       },
       {
-        title: '4. Lead Management Overhaul',
+        title: '4. Inventory Reliability & Automation',
         items: [
-          {
-            action: 'Bulk Lead Delete with Floating Action Bar: Implemented multi-select checkboxes across the Leads table with a floating confirmation toolbar for one-action bulk deletion of multiple records.',
-            explanation: 'You can now check off a dozen junk or old leads and delete them all in one click — instead of going row by row. Keeps the follow-up list clean in seconds rather than minutes.'
-          },
-          {
-            action: 'Expanded Lead Detail Modal: Rebuilt the lead detail view to display the full customer profile including buy timeline, contact consent flag, and all extra submission fields in a structured card grid.',
-            explanation: 'Clicking into a lead now shows everything — when they want to buy, whether they consented to contact, and every question they answered on the form. No more missing context before making a call.'
-          }
-        ]
-      },
-      {
-        title: '5. Inventory Reliability & Automation',
-        items: [
-          {
-            action: 'Stock Number Auto-Generation Overhaul: Re-engineered the sequential stock number system to handle both single-vehicle saves and batch imports, automatically finding the highest existing number and continuing the sequence — with full removal of the manual stock number input field.',
-            explanation: 'Stock numbers are now completely hands-off. Whether you save one car or a dozen at a time, the system counts up from the last number automatically. No more asking "what number are we on?" or accidentally duplicating one.'
-          },
           {
             action: 'Slug Collision Fix & Silent Failure Prevention: Resolved a database constraint error where two vehicles with the same year, make, and model would silently fail to save. Added a random suffix to prevent URL conflicts and surfaced error alerts on both single-add and batch-save screens.',
             explanation: 'Fixed a hidden bug where adding a second vehicle of the same type (e.g., two 2020 Toyota Camrys) would fail silently — the car appeared added but was never saved. Now the system handles it automatically and shows a clear message if anything goes wrong.'
-          },
-          {
-            action: 'File Cabinet ID Photo Viewer: Added a one-tap button to the File Cabinet to open a buyer\'s archived ID photo directly from any Bill of Sale record.',
-            explanation: 'Every closed sale now has a visible button to pull up the buyer\'s scanned ID photo on demand — like opening the folder and flipping to the photocopy. Useful for compliance checks without digging through storage.'
-          }
-        ]
-      },
-      {
-        title: '6. Database & Compliance',
-        items: [
-          {
-            action: 'buyer_id_photo_url Schema Migration: Extended the bill_of_sales database table with a dedicated column to permanently store a reference link to each buyer\'s captured ID photo.',
-            explanation: 'Every sale record in the digital filing cabinet now has a permanent slot to hold a link to the buyer\'s ID photo. Keeps compliance records airtight and auditable — same as stapling a photocopy of the license to the paper folder.'
           }
         ]
       }
