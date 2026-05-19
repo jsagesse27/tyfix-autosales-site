@@ -49,7 +49,7 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
     const val = e.target.value;
     onChange(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => fetchSuggestions(val), 1000); // Respect 1 req/s rate limit
+    debounceRef.current = setTimeout(() => fetchSuggestions(val), 600); // Respect rate limit but make it feel responsive
   };
 
   const handleSelect = (displayName: string) => {
@@ -58,15 +58,19 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
     setOpen(false);
   };
 
-  // Close on outside click
+  // Close on outside click or touch
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
+    const handleOutsideInteraction = (e: MouseEvent | TouchEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('mousedown', handleOutsideInteraction);
+    document.addEventListener('touchstart', handleOutsideInteraction);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideInteraction);
+      document.removeEventListener('touchstart', handleOutsideInteraction);
+    };
   }, []);
 
   return (
@@ -77,7 +81,7 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
         value={value}
         onChange={handleChange}
         placeholder={placeholder || 'Start typing an address...'}
-        autoComplete="off"
+        autoComplete="street-address"
         onFocus={() => suggestions.length > 0 && setOpen(true)}
       />
       {loading && (
@@ -92,7 +96,8 @@ export default function AddressAutocomplete({ value, onChange, placeholder, clas
               <li
                 key={s.place_id}
                 onMouseDown={(e) => { e.preventDefault(); handleSelect(s.display_name); }}
-                className="px-4 py-2.5 cursor-pointer hover:bg-primary/5 hover:text-primary transition-colors border-b border-gray-50 last:border-0 leading-snug"
+                onTouchStart={(e) => { e.preventDefault(); handleSelect(s.display_name); }}
+                className="px-4 py-3 cursor-pointer hover:bg-primary/5 hover:text-primary transition-colors border-b border-gray-50 last:border-0 leading-snug touch-manipulation"
               >
                 {s.display_name}
               </li>

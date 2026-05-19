@@ -45,6 +45,10 @@ export const changelogs: ChangelogItem[] = [
           {
             action: 'Stock Number Auto-Generation Overhaul: Re-engineered the sequential stock number system to handle batch imports alongside single-vehicle saves, completely removing the manual stock number input field.',
             explanation: 'The automated stock numbering system now works flawlessly whether you save one car or a dozen at once. The system handles the counting entirely behind the scenes.'
+          },
+          {
+            action: 'Compliance Enforcement on Bill of Sale Generation: Hardcoded the Customer ID photo capture as a mandatory prerequisite step in the Bill of Sale generation flow, updating the UI labeling and button validation logic.',
+            explanation: 'Locked down the digital paperwork process so salespeople cannot accidentally skip capturing a buyer\'s ID. This guarantees every deal generated on the platform is 100% compliant with accounting and legal requirements.'
           }
         ]
       },
@@ -58,6 +62,10 @@ export const changelogs: ChangelogItem[] = [
           {
             action: 'Signature Pad Coordinate Mapping Offset Bug: Fixed a rendering offset bug where the user\'s drawing cursor did not align with the generated ink path due to internal canvas scaling conflicts.',
             explanation: 'Ensured the new signature pad tracks your cursor flawlessly across all screen sizes so you aren\'t drawing "blind" when signing documents.'
+          },
+          {
+            action: 'Mobile Address Autocomplete & Touch Event Resolution: Refactored the address lookup component\'s event listeners from onMouseDown to onTouchStart, eliminated a restrictive 1-second debounce, and integrated native browser street-address fallback for cross-platform reliability.',
+            explanation: 'Fixed an issue where the address search dropdown was unclickable or felt broken on mobile phones. Typing is now instantly responsive, and if the global search ever hangs, your phone\'s native saved addresses will seamlessly step in.'
           }
         ]
       }

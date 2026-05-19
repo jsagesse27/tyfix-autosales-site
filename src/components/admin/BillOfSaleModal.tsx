@@ -295,7 +295,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
               <div className="pt-2">
                 <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
                   <IdCard size={16} className="text-gray-500" />
-                  Customer ID Photo <span className="text-gray-400 font-normal text-xs">(optional — stored in File Cabinet)</span>
+                  Customer ID Photo * <span className="text-gray-400 font-normal text-xs">(required for compliance)</span>
                 </label>
 
                 {buyerIdPreview ? (
@@ -427,7 +427,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
               <button
                 onClick={() => setStep(step + 1)}
                 className="btn-primary"
-                disabled={(step === 1 && !salePrice) || (step === 2 && !buyerName)}
+                disabled={(step === 1 && !salePrice) || (step === 2 && (!buyerName || !buyerIdPhoto))}
               >
                 Next Step
               </button>
