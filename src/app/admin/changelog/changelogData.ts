@@ -19,51 +19,50 @@ export const changelogs: ChangelogItem[] = [
     id: 'may-19-2026',
     date: 'May 19, 2026',
     target: 'Executive Leadership',
-    title: 'Full-Circle Digital Sales Workflow, Lead Tools & Inventory Reliability',
-    summary: 'A comprehensive day of platform hardening covering three distinct areas: automated Bill of Sale email delivery, dynamic email templates, and a professional-grade signature upgrade.',
+    title: 'Digital Sales Workflow, Feature Enhancements & System Hardening',
+    summary: 'A comprehensive day of updates focusing on new digital delivery channels, UX refinements to previously deployed tools, and critical bug fixes for stability and inventory management.',
     sections: [
       {
-        title: '1. Digital Delivery & Customer Communications',
+        title: '1. Major Changes',
         items: [
           {
-            action: 'Resend Transactional Email Integration: Wired the Bill of Sale generator to the Resend email platform, enabling one-click PDF delivery from a verified sales@tyfixautosales.com address immediately upon document generation.',
-            explanation: 'The moment a sale is finalized and the PDF is created, the system automatically sends the buyer a professional email with a secure download link — the same way an airline sends you a boarding pass after booking. No staff action needed.'
+            action: 'Resend Transactional Email Integration & Templates: Wired the Bill of Sale generator to the Resend email platform for automated PDF delivery, and built a dynamic template management panel in the Admin Settings.',
+            explanation: 'The system now automatically emails buyers a professional, branded link to their secure Bill of Sale the moment a deal is finalized. You can edit the exact wording of these emails directly from the dashboard without needing a developer.'
           },
           {
-            action: 'Send-Only Footer & Reply Redirect: Engineered a branded "do not reply" warning footer into every outbound email, directing buyers to the real contact email (tyfixautosales@gmail.com) for follow-up questions.',
-            explanation: 'Prevents buyer confusion — the automated address is a one-way pipe only. If a customer hits "reply," they are clearly instructed to reach out the right way. Keeps inboxes clean and prevents missed conversations.'
-          }
-        ]
-      },
-      {
-        title: '2. Admin Template Management',
-        items: [
-          {
-            action: 'Dynamic Email Template System: Added a full "Email Templates" panel to the Admin Settings dashboard with editable Subject and Body fields for the Bill of Sale notification, supporting merge variables {BuyerName} and {Vehicle}.',
-            explanation: 'Like a mail-merge in Microsoft Word — you write the template once with placeholders, and the system automatically fills in the buyer\'s name and the car details for every email that goes out. Change the wording anytime, zero developer cost.'
-          }
-        ]
-      },
-      {
-        title: '3. Signature & Document UX',
-        items: [
-          {
             action: 'Signature Pad Engine Upgrade: Replaced the basic canvas drawing implementation with react-signature-canvas, delivering velocity-based stroke pressure simulation and smooth, professional-grade digital signatures.',
-            explanation: 'The signature box now draws like a real pen on paper instead of a mouse drag. Signatures look clean and professional on the printed Bill of Sale rather than jagged and blocky. Increases buyer confidence in the document.'
+            explanation: 'The signature box now draws like a real pen on paper instead of a mouse drag. Signatures look clean and professional on the printed Bill of Sale rather than jagged and blocky.'
           }
         ]
       },
       {
-        title: '4. Inventory Reliability & Automation',
+        title: '2. Minor Tweaks',
         items: [
           {
-            action: 'Slug Collision Fix & Silent Failure Prevention: Resolved a database constraint error where two vehicles with the same year, make, and model would silently fail to save. Added a random suffix to prevent URL conflicts and surfaced error alerts on both single-add and batch-save screens.',
-            explanation: 'Fixed a hidden bug where adding a second vehicle of the same type (e.g., two 2020 Toyota Camrys) would fail silently — the car appeared added but was never saved. Now the system handles it automatically and shows a clear message if anything goes wrong.'
+            action: 'Lead Management & ID Archival Extensions: Added a floating action bar for bulk lead deletion, expanded the lead detail modal to show the full customer profile, and added a one-tap ID photo viewer to the File Cabinet.',
+            explanation: 'We refined the tools built last week: you can now delete dozens of junk leads in one click, view full customer details before calling them, and pull up a buyer\'s scanned driver\'s license instantly from past records.'
+          },
+          {
+            action: 'Stock Number Auto-Generation Overhaul: Re-engineered the sequential stock number system to handle batch imports alongside single-vehicle saves, completely removing the manual stock number input field.',
+            explanation: 'The automated stock numbering system now works flawlessly whether you save one car or a dozen at once. The system handles the counting entirely behind the scenes.'
+          }
+        ]
+      },
+      {
+        title: '3. Bug Fixes',
+        items: [
+          {
+            action: 'Slug Collision Fix & API Build Protection: Resolved a database constraint error where two vehicles with the same year, make, and model would silently fail to save. Also fixed a critical build-crashing error caused by static collection evaluating the Resend API key too early.',
+            explanation: 'Fixed a hidden bug where adding a second vehicle of the exact same type would fail silently. We also hardened the system\'s deployment pipeline so missing environment variables won\'t crash the entire website during updates.'
+          },
+          {
+            action: 'Signature Pad Coordinate Mapping Offset Bug: Fixed a rendering offset bug where the user\'s drawing cursor did not align with the generated ink path due to internal canvas scaling conflicts.',
+            explanation: 'Ensured the new signature pad tracks your cursor flawlessly across all screen sizes so you aren\'t drawing "blind" when signing documents.'
           }
         ]
       }
     ],
-    conclusion: 'The dealership\'s sales closing loop is now fully digital end-to-end. A deal can be signed, documented, filed, and emailed to the buyer without anyone touching a printer or manually forwarding a file. This significantly reduces post-sale administrative time and creates a more professional, technology-forward impression with buyers.'
+    conclusion: 'This update pushes the dealership\'s sales closing loop fully digital end-to-end, while simultaneously polishing our existing management toolset and securing core workflows against edge-case failures.'
   },
   {
     id: 'may-13-2026',
