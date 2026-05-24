@@ -68,19 +68,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'All required fields must be filled in.' }, { status: 400 });
     }
 
-    // — Basic date validation: must be today or tomorrow —
+    // — Basic date validation: up to 7 days out —
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
+    const maxDate = new Date(today);
+    maxDate.setDate(today.getDate() + 7);
 
     const [y, m, d] = preferred_date.split('-').map(Number);
     const appointmentDay = new Date(y, m - 1, d);
     appointmentDay.setHours(0, 0, 0, 0);
 
-    if (appointmentDay < today || appointmentDay > tomorrow) {
+    if (appointmentDay < today || appointmentDay > maxDate) {
       return NextResponse.json(
-        { error: 'Appointments can only be booked for today or tomorrow.' },
+        { error: 'Appointments can only be booked up to 7 days in advance.' },
         { status: 400 }
       );
     }
@@ -89,15 +89,26 @@ export async function POST(request: Request) {
     const adminClient = createAdminClient();
 
     // — Double-book check before inserting —
-    const { data: existing } = await supabase
-      .from('appointments')
-      .select('id')
-      .eq('preferred_date', preferred_date)
-      .eq('preferred_time', preferred_time)
-      .neq('status', 'cancelled')
-      .maybeSingle();
+    function slotToMinutes(slot: string): number {
+      const [timePart, ampm] = slot.split(' ');
+      let [hour, minute] = timePart.split(':').map(Number);
+      if (ampm === 'PM' && hour !== 12) hour += 12;
+      if (ampm === 'AM' && hour === 12) hour = 0;
+      return (hour * 60) + minute;
+    }
 
-    if (existing) {
+    const { data: existingSlots } = await supabase
+      .from('appointments')
+      .select('preferred_time')
+      .eq('preferred_date', preferred_date)
+      .neq('status', 'cancelled');
+
+    const newMins = slotToMinutes(preferred_time);
+    const hasOverlap = (existingSlots || []).some(
+      (appt) => Math.abs(slotToMinutes(appt.preferred_time) - newMins) < 60
+    );
+
+    if (hasOverlap) {
       return NextResponse.json(
         { error: 'That time slot was just booked by someone else. Please choose another time.' },
         { status: 409 }

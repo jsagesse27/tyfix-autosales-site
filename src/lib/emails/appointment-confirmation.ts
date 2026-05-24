@@ -20,6 +20,7 @@ export function buildAppointmentConfirmationEmail(data: AppointmentEmailData): {
   const { name, preferredDate, preferredTime, vehicleInterest, appointmentId, cancelToken } = data;
 
   const cancelUrl = `https://tyfixautosales.com/api/appointments/cancel?id=${appointmentId}&token=${cancelToken}`;
+  const rescheduleUrl = `https://tyfixautosales.com/reschedule?id=${appointmentId}&token=${cancelToken}`;
   const mapsUrl = 'https://maps.google.com/?q=183+Bay+53rd+St+Brooklyn+NY+11214';
 
   const subject = `Your TyFix Appointment — ${preferredDate} at ${preferredTime} ✅`;
@@ -95,15 +96,22 @@ export function buildAppointmentConfirmationEmail(data: AppointmentEmailData): {
         </ul>
       </div>
 
-      <!-- Cancel Section -->
+      <!-- Manage Section -->
       <div style="background:#fef2f2;border-radius:12px;padding:20px;text-align:center;margin-bottom:8px;">
-        <p style="color:#991b1b;font-size:14px;font-weight:700;margin:0 0 12px;">Plans changed? No problem — just cancel early.</p>
+        <p style="color:#991b1b;font-size:14px;font-weight:700;margin:0 0 12px;">Plans changed? Please let us know.</p>
         <p style="color:#7f1d1d;font-size:13px;margin:0 0 16px;line-height:1.5;">
-          Since a real person is being dispatched for your appointment, we ask for at least <strong>2 hours notice</strong>. Anyone who no-shows without cancelling will be banned from future bookings.
+          <strong>Cancellation:</strong> 2 hours notice required.<br>
+          <strong>Rescheduling:</strong> 1 hour notice required (Only 1 time change allowed).<br><br>
+          Anyone who no-shows without notifying us will be banned from future bookings.
         </p>
-        <a href="${cancelUrl}" style="display:inline-block;background:#dc2626;color:#ffffff;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;">
-          Cancel My Appointment
-        </a>
+        <div>
+          <a href="${rescheduleUrl}" style="display:inline-block;background:#ffffff;border:2px solid #dc2626;color:#dc2626;padding:8px 20px;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;margin:4px;">
+            Reschedule Time
+          </a>
+          <a href="${cancelUrl}" style="display:inline-block;background:#dc2626;color:#ffffff;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;border:2px solid #dc2626;margin:4px;">
+            Cancel Appointment
+          </a>
+        </div>
       </div>
 
     </div>

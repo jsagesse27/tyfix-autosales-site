@@ -34,6 +34,19 @@ export const changelogs: ChangelogItem[] = [
             explanation: 'Made it effortless for customers to cancel if their plans change, which frees up the time slot instantly. This respects the 2-hour notice policy and prevents reps from waiting around for no-shows.'
           }
         ]
+      },
+      {
+        title: '2. Scheduling Upgrades',
+        items: [
+          {
+            action: 'Secure Rescheduling Flow: Deployed a dedicated Reschedule portal allowing customers to securely move their appointment. Restricted to 1-time use and disabled within 1 hour of the original time.',
+            explanation: 'Gives customers the flexibility to change their time if they are running late or plans change, without letting them abuse the system and waste the sales team\'s time.'
+          },
+          {
+            action: '7-Day Booking Window & 30-Min Granularity: Extended the booking window to 7 days and shifted available slots to 30-minute increments, while maintaining 60-minute exclusivity logic at the database level.',
+            explanation: 'Opens up twice as many specific booking options for the customer and lets them plan further ahead, while still guaranteeing they get a private, uninterrupted 60-minute showing.'
+          }
+        ]
       }
     ],
     conclusion: 'This custom booking infrastructure enforces the dealership\'s business rules at the software level. It ensures the "by appointment only" outdoor-lot model operates smoothly without wasting the sales team\'s time.'

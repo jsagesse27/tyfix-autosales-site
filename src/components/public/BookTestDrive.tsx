@@ -49,26 +49,29 @@ function generateTimeSlots(): string[] {
     const suffix = hour < 12 ? 'AM' : 'PM';
     const displayHour = hour <= 12 ? hour : hour - 12;
     slots.push(`${displayHour}:00 ${suffix}`);
+    if (hour !== BUSINESS_END) {
+      slots.push(`${displayHour}:30 ${suffix}`);
+    }
   }
   return slots;
 }
 
 const ALL_SLOTS = generateTimeSlots();
 
-/** Parse "10:00 AM" → hour in 24h for comparison */
-function slotToHour(slot: string): number {
+/** Parse "10:00 AM" or "10:30 AM" → minutes from midnight for comparison */
+function slotToMinutes(slot: string): number {
   const [timePart, ampm] = slot.split(' ');
-  let [hour] = timePart.split(':').map(Number);
+  let [hour, minute] = timePart.split(':').map(Number);
   if (ampm === 'PM' && hour !== 12) hour += 12;
   if (ampm === 'AM' && hour === 12) hour = 0;
-  return hour;
+  return (hour * 60) + minute;
 }
 
 function getAvailableDates(): Array<{ value: string; label: string; day: string; num: string; month: string }> {
   const now = new Date();
   const dates = [];
 
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 7; i++) {
     const d = new Date(now);
     d.setDate(now.getDate() + i);
     const yyyy = d.getFullYear();
@@ -77,14 +80,14 @@ function getAvailableDates(): Array<{ value: string; label: string; day: string;
 
     // If today, check if any slots remain
     if (i === 0) {
-      const currentHour = now.getHours();
-      const hasSlots = ALL_SLOTS.some((s) => slotToHour(s) > currentHour);
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      const hasSlots = ALL_SLOTS.some((s) => slotToMinutes(s) > currentMinutes);
       if (!hasSlots) continue; // No slots left today — skip
     }
 
     dates.push({
       value: `${yyyy}-${mm}-${dd}`,
-      label: i === 0 ? 'Today' : 'Tomorrow',
+      label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long' }),
       day: d.toLocaleDateString('en-US', { weekday: 'short' }),
       num: dd,
       month: d.toLocaleDateString('en-US', { month: 'short' }),
@@ -180,10 +183,16 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     })();
     return ALL_SLOTS.filter((slot) => {
-      if (isToday && slotToHour(slot) <= now.getHours()) return false;
+      if (isToday && slotToMinutes(slot) <= (now.getHours() * 60 + now.getMinutes())) return false;
       return true;
     });
   })();
+
+  // A slot is disabled if it overlaps with any booked slot (within 60 mins)
+  function isSlotOverlapping(slot: string) {
+    const slotMins = slotToMinutes(slot);
+    return bookedSlots.some((booked) => Math.abs(slotToMinutes(booked) - slotMins) < 60);
+  }
 
   async function handleSubmit() {
     if (!form.name || !form.phone || !form.email || !form.vehicleInterest) return;
@@ -480,7 +489,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       {availableSlots.map((slot) => {
-                        const isBooked = bookedSlots.includes(slot);
+                        const isBooked = isSlotOverlapping(slot);
                         const isSelected = form.time === slot;
                         return (
                           <button
