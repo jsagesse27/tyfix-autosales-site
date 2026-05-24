@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Car,
   Users,
+  CalendarCheck,
   Star,
   Settings,
   FileText,
@@ -36,6 +37,7 @@ const NAV_GROUPS = [
       { label: 'Inventory', href: '/admin/inventory', icon: <Car size={20} /> },
       { label: 'VIN Extractor', href: '/admin/vin-extractor', icon: <Scan size={20} /> },
       { label: 'Leads', href: '/admin/leads', icon: <Users size={20} /> },
+      { label: 'Appointments', href: '/admin/appointments', icon: <CalendarCheck size={20} /> },
     ]
   },
   {

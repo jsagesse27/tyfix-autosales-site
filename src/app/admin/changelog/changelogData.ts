@@ -16,6 +16,29 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'may-24-2026',
+    date: 'May 24, 2026',
+    target: 'Executive Leadership',
+    title: 'Custom Appointment Booking System & Operations Hardening',
+    summary: 'Completely replaced the third-party Calendly widget with a native, heavily optimized 5-step appointment booking flow. The new system is designed to act as a strict buyer-intent gate, protecting sales reps from window-shoppers and drastically reducing no-shows.',
+    sections: [
+      {
+        title: '1. Major Changes',
+        items: [
+          {
+            action: 'Native Appointment Booking Engine: Engineered a custom 5-step React-based booking flow integrated directly with Supabase and Resend, completely removing the Calendly dependency. Includes database-level double-book prevention and a dedicated Admin dashboard for managing today\'s schedule.',
+            explanation: 'Brought the booking system entirely in-house. Think of it like a strict bouncer at the door — it requires customers to agree to a strict cancellation policy and select a specific vehicle from live inventory before they can reserve a time slot, ensuring reps only drive to the lot for serious buyers.'
+          },
+          {
+            action: 'One-Click Secure Cancellations: Deployed an encrypted token-based cancellation endpoint that allows customers to cancel their appointments directly from their confirmation email without needing an account.',
+            explanation: 'Made it effortless for customers to cancel if their plans change, which frees up the time slot instantly. This respects the 2-hour notice policy and prevents reps from waiting around for no-shows.'
+          }
+        ]
+      }
+    ],
+    conclusion: 'This custom booking infrastructure enforces the dealership\'s business rules at the software level. It ensures the "by appointment only" outdoor-lot model operates smoothly without wasting the sales team\'s time.'
+  },
+  {
     id: 'may-19-2026',
     date: 'May 19, 2026',
     target: 'Executive Leadership',
