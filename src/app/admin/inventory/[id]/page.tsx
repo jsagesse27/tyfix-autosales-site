@@ -604,7 +604,6 @@ export default function EditVehiclePage() {
 
     if (isNew) {
       setNewVehiclePhotos((prev) => [...prev, ...Array.from(files)]);
-      e.target.value = '';
       return;
     }
 
