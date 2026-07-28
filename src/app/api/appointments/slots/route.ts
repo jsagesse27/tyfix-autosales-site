@@ -1,10 +1,13 @@
-import { createPublicClient } from '@/lib/supabase/public';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 
 /**
  * GET /api/appointments/slots?date=2026-05-25
  * Returns booked time slots for a given date.
  * Only returns times — never PII (no names, phones, emails).
+ *
+ * Uses the admin client because `appointments` is no longer anon-readable.
+ * This route is the public interface to that data, and it selects one column.
  */
 export async function GET(request: Request) {
   try {
@@ -15,7 +18,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Invalid date format. Use YYYY-MM-DD.' }, { status: 400 });
     }
 
-    const supabase = createPublicClient();
+    const supabase = createAdminClient();
 
     const { data, error } = await supabase
       .from('appointments')
