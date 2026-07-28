@@ -111,7 +111,8 @@ export interface SiteSettings {
   show_lead_popup: boolean;
   lead_popup_title: string;
   lead_popup_text: string;
-  admin_pin: string | null;
+  /** scrypt hash of the lock-screen PIN, `salt:hash`. Write-only from the UI. */
+  admin_pin_hash: string | null;
   inactivity_timeout_minutes: number;
   lock_failures: number;
   email_template_bos_subject: string | null;

@@ -1,6 +1,8 @@
 import { generateText } from 'ai';
 import { createGroq } from '@ai-sdk/groq';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { requireAdmin } from '@/lib/auth-guard';
+import { isRateLimited, getClientIp } from '@/lib/rate-limiter';
 
 export const maxDuration = 15;
 
@@ -109,6 +111,18 @@ async function extractVin(
 
 export async function POST(req: Request) {
   try {
+    // Admin-only tool. Left open it's a free way to drain the Groq/Gemini
+    // quotas the customer-facing chatbot shares.
+    const user = await requireAdmin();
+    if (!user) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const ip = await getClientIp();
+    if (isRateLimited(ip, 'vin-scan', 20, 5 * 60 * 1000)) {
+      return Response.json({ error: 'Too many scans. Please wait a moment.' }, { status: 429 });
+    }
+
     const body = await req.json();
     const { image } = body as { image?: string };
 

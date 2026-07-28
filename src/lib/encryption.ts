@@ -29,6 +29,41 @@ export function encryptPayload(text: string): string {
   return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted}`;
 }
 
+// ============================================================
+// Admin lock-screen PIN
+// ============================================================
+
+/**
+ * Hash a PIN for storage in site_settings.admin_pin_hash.
+ *
+ * The PIN used to be stored in plain text on a table the public could read.
+ * Format is `salt:hash`, both hex. scrypt is deliberately slow, which is what
+ * makes a 4-digit PIN worth anything at all against offline guessing.
+ */
+export function hashPin(pin: string): string {
+  const salt = crypto.randomBytes(16);
+  const derived = crypto.scryptSync(pin, salt, 32);
+  return `${salt.toString('hex')}:${derived.toString('hex')}`;
+}
+
+/** Constant-time PIN check against a stored `salt:hash` value. */
+export function verifyPin(pin: string, stored: string | null | undefined): boolean {
+  if (!stored) return false;
+
+  const parts = stored.split(':');
+  if (parts.length !== 2) return false;
+
+  const [saltHex, hashHex] = parts;
+  try {
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(hashHex, 'hex');
+    const derived = crypto.scryptSync(pin, salt, expected.length);
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
 export function decryptPayload(encryptedText: string): string {
   const parts = encryptedText.split(':');
   if (parts.length !== 3) {

@@ -9,6 +9,7 @@ import { generateBillOfSalePDF } from '@/lib/bill-of-sale-pdf';
 import type { Vehicle, SiteSettings } from '@/lib/types';
 import { formatPrice, formatMileage } from '@/lib/utils';
 import { generateVehicleSlug } from '@/lib/slug';
+import { BILL_URL_TTL_SECONDS } from '@/lib/bill-of-sale-urls';
 import imageCompression from 'browser-image-compression';
 
 interface BillOfSaleModalProps {
@@ -40,6 +41,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
   // Final confirmation step features
   const [markAsSold, setMarkAsSold] = useState(true);
   const [generatedPdfUrl, setGeneratedPdfUrl] = useState<string | null>(null);
+  const [generatedBillId, setGeneratedBillId] = useState<string | null>(null);
   const [emailSending, setEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
 
@@ -104,6 +106,9 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
 
       if (uploadError) throw uploadError;
 
+      // The bucket is private, so this URL won't resolve on its own. It's kept
+      // for the DB's NOT NULL column and because the storage path can be
+      // recovered from it; actual downloads go through a signed URL below.
       const { data: urlData } = supabase.storage.from('bill-of-sales').getPublicUrl(fileName);
       const publicUrl = urlData.publicUrl;
 
@@ -127,7 +132,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
       }
 
       // 4. Save to database
-      const { error: dbError } = await supabase.from('bill_of_sales').insert({
+      const { data: insertedBill, error: dbError } = await supabase.from('bill_of_sales').insert({
         vehicle_id: vehicle.id,
         vehicle_year: vehicle.year,
         vehicle_make: vehicle.make,
@@ -146,7 +151,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
         pdf_public_url: publicUrl,
         buyer_signature_data: buyerSignature,
         buyer_id_photo_url: buyerIdPhotoUrl,
-      });
+      }).select('id').single();
 
       if (dbError) throw dbError;
 
@@ -155,7 +160,13 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
         await supabase.from('vehicles').update({ listing_status: 'sold' }).eq('id', vehicle.id);
       }
 
-      setGeneratedPdfUrl(publicUrl);
+      // Sign the PDF for the download button — the bucket is private.
+      const { data: signed } = await supabase.storage
+        .from('bill-of-sales')
+        .createSignedUrl(fileName, BILL_URL_TTL_SECONDS);
+
+      setGeneratedBillId(insertedBill?.id ?? null);
+      setGeneratedPdfUrl(signed?.signedUrl ?? null);
       setStep(4);
     } catch (err) {
       console.error('Failed to generate Bill of Sale:', err);
@@ -172,19 +183,15 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
   };
 
   const handleSendEmail = async () => {
-    if (!buyerEmail || !generatedPdfUrl) return;
-    
+    if (!buyerEmail || !generatedBillId) return;
+
     setEmailSending(true);
     try {
+      // The route reads recipient, vehicle, and link from the row itself.
       const res = await fetch('/api/send-bill-of-sale', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: buyerEmail,
-          buyerName,
-          vehicleTitle: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
-          pdfUrl: generatedPdfUrl,
-        }),
+        body: JSON.stringify({ billId: generatedBillId }),
       });
 
       if (!res.ok) throw new Error('Failed to send email');
