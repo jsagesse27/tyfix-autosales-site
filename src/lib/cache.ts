@@ -47,13 +47,26 @@ export const getCachedVehicleBySlug = (slug: string) =>
 // ── Site settings ─────────────────────────────────────────────────
 export const getCachedSettings = unstable_cache(
   async () => {
-    const supabase = createPublicClient();
+    // Admin client, same reasoning as getCachedBotSettings below: site_settings
+    // is no longer anon-readable (it holds the PIN hash and dealer signature),
+    // but the public site still needs the phone number, hours, and branding.
+    // Caching here keeps it on the server without exposing the table.
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const supabase = createAdminClient();
     const { data } = await supabase
       .from('site_settings')
       .select('*')
       .limit(1)
       .single();
-    return (data as SiteSettings) || null;
+
+    if (!data) return null;
+
+    // Public pages pass this object into client components, so it ends up in
+    // the RSC payload. Strip anything that isn't safe to ship to a browser.
+    const { admin_pin_hash, lock_failures, dealer_signature_data, ...publicSettings } = data;
+    void admin_pin_hash; void lock_failures; void dealer_signature_data;
+
+    return publicSettings as SiteSettings;
   },
   ['site-settings'],
   { revalidate: 3600, tags: ['settings'] } // 1 hour
