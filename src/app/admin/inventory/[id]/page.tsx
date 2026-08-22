@@ -236,13 +236,11 @@ export default function EditVehiclePage() {
   // Single vehicle form
   const [form, setForm] = useState({
     year: '2012', make: 'Honda', model: '', trim: '', mileage: 0, price: 0,
-    cash_price: null as number | null, internet_price: null as number | null, msrp: null as number | null,
     stock_number: '', vin: '', body_type: 'Sedan', exterior_color: '', interior_color: '',
     transmission: 'Automatic', engine: '', fuel_type: 'Gasoline', drivetrain: 'FWD',
     cylinders: '', doors: 4, condition_notes: '',
     inspection_status: 'pass' as string | null, history_report_url: '',
     listing_status: 'active', featured_label: '',
-    show_cash_price: false, show_internet_price: false, show_msrp: false, show_call_for_price: false,
     sort_order: 0,
   });
 
@@ -431,7 +429,6 @@ export default function EditVehiclePage() {
       setForm({
         year: v.year, make: v.make, model: v.model, trim: v.trim || '',
         mileage: v.mileage, price: v.price,
-        cash_price: v.cash_price, internet_price: v.internet_price, msrp: v.msrp,
         stock_number: v.stock_number || '', vin: v.vin || '',
         body_type: v.body_type, exterior_color: v.exterior_color || '',
         interior_color: v.interior_color || '', transmission: v.transmission,
@@ -440,8 +437,6 @@ export default function EditVehiclePage() {
         condition_notes: v.condition_notes || '',
         inspection_status: v.inspection_status, history_report_url: v.history_report_url || '',
         listing_status: v.listing_status, featured_label: v.featured_label || '',
-        show_cash_price: v.show_cash_price, show_internet_price: v.show_internet_price,
-        show_msrp: v.show_msrp, show_call_for_price: v.show_call_for_price,
         sort_order: v.sort_order,
       });
       setPhotos(v.photos?.sort((a, b) => a.sort_order - b.sort_order) || []);
@@ -453,9 +448,6 @@ export default function EditVehiclePage() {
     const payload = {
       ...form,
       trim: form.trim || null,
-      cash_price: form.cash_price || null,
-      internet_price: form.internet_price || null,
-      msrp: form.msrp || null,
       stock_number: form.stock_number || null,
       vin: form.vin || null,
       exterior_color: form.exterior_color || null,
@@ -1108,41 +1100,11 @@ export default function EditVehiclePage() {
       {/* Pricing */}
       <div className="admin-card">
         <h2 className="text-lg font-bold mb-4">Pricing</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Price *</label>
             <input className="input-field" type="number" value={form.price} onChange={(e) => u('price', parseInt(e.target.value) || 0)} />
           </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Cash Price</label>
-            <input className="input-field" type="number" value={form.cash_price || ''} onChange={(e) => u('cash_price', e.target.value ? parseInt(e.target.value) : null)} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Internet Price</label>
-            <input className="input-field" type="number" value={form.internet_price || ''} onChange={(e) => u('internet_price', e.target.value ? parseInt(e.target.value) : null)} />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">MSRP</label>
-            <input className="input-field" type="number" value={form.msrp || ''} onChange={(e) => u('msrp', e.target.value ? parseInt(e.target.value) : null)} />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-6 mt-4">
-          {[
-            { key: 'show_cash_price', label: 'Show Cash Price' },
-            { key: 'show_internet_price', label: 'Show Internet Price' },
-            { key: 'show_msrp', label: 'Show MSRP' },
-            { key: 'show_call_for_price', label: 'Call for Price' },
-          ].map((toggle) => (
-            <label key={toggle.key} className="flex items-center gap-2 text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form[toggle.key as keyof typeof form] as boolean}
-                onChange={(e) => u(toggle.key, e.target.checked)}
-                className="w-4 h-4 accent-primary rounded"
-              />
-              {toggle.label}
-            </label>
-          ))}
         </div>
       </div>
 

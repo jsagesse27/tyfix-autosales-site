@@ -62,15 +62,9 @@ export default function VehicleCard({
 
         {/* Price badge (glassmorphism) */}
         <div className="absolute bottom-3 right-3">
-          {vehicle.show_call_for_price ? (
-            <span className="bg-primary/90 backdrop-blur-sm text-white text-sm font-black px-3 py-1.5 rounded-xl shadow-lg">
-              Call for Price
-            </span>
-          ) : (
-            <span className="bg-primary/90 backdrop-blur-sm text-white text-lg font-black px-3 py-1.5 rounded-xl shadow-lg">
-              {formatPrice(vehicle.price)}
-            </span>
-          )}
+          <span className="bg-primary/90 backdrop-blur-sm text-white text-lg font-black px-3 py-1.5 rounded-xl shadow-lg">
+            {formatPrice(vehicle.price)}
+          </span>
         </div>
       </div>
 

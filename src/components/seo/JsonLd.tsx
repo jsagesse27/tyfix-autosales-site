@@ -115,7 +115,7 @@ export function CarSchema({
     url: vehicleUrl,
     offers: {
       '@type': 'Offer',
-      price: vehicle.show_call_for_price ? undefined : vehicle.price,
+      price: vehicle.price,
       priceCurrency: 'USD',
       availability: 'https://schema.org/InStock',
       seller: {

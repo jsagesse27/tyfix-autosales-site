@@ -151,21 +151,10 @@ export function mapNhtsaResult(nhtsaData: any): VinDecodeResult {
     }
   }
 
-  // Map Engine Composition
-  const engineParts = [];
+  // Map Engine Composition — displacement only, e.g. "3.5L"
   if (nhtsaData.DisplacementL) {
     const disp = parseFloat(nhtsaData.DisplacementL);
-    if (!isNaN(disp)) {
-      engineParts.push(`${disp.toFixed(1)}L`);
-    } else {
-      engineParts.push(`${nhtsaData.DisplacementL}L`);
-    }
-  }
-  
-  if (result.fuel_type) engineParts.push(result.fuel_type);
-  
-  if (engineParts.length > 0) {
-    result.engine = engineParts.join(' ');
+    result.engine = isNaN(disp) ? `${nhtsaData.DisplacementL}L` : `${disp.toFixed(1)}L`;
   }
 
   return result;

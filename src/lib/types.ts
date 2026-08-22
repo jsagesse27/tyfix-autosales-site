@@ -12,9 +12,6 @@ export interface Vehicle {
   trim: string | null;
   mileage: number;
   price: number;
-  cash_price: number | null;
-  internet_price: number | null;
-  msrp: number | null;
   stock_number: string | null;
   vin: string | null;
   body_type: string;
@@ -31,10 +28,6 @@ export interface Vehicle {
   history_report_url: string | null;
   listing_status: 'active' | 'sold' | 'hidden';
   featured_label: string | null;
-  show_cash_price: boolean;
-  show_internet_price: boolean;
-  show_msrp: boolean;
-  show_call_for_price: boolean;
   sort_order: number;
   created_at: string;
   updated_at: string;

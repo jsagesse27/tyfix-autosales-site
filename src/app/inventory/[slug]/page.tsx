@@ -124,11 +124,7 @@ export default async function VehicleDetailPage({ params }: PageProps) {
                     {vehicle.trim && <p className="text-gray-400 text-lg">{vehicle.trim}</p>}
                   </div>
                   <div className="text-right">
-                    {vehicle.show_call_for_price ? (
-                      <p className="text-2xl font-black text-primary">Call for Price</p>
-                    ) : (
-                      <p className="text-3xl font-black text-primary">{formatPrice(vehicle.price)}</p>
-                    )}
+                    <p className="text-3xl font-black text-primary">{formatPrice(vehicle.price)}</p>
                   </div>
                 </div>
               </div>
@@ -219,24 +215,7 @@ export default async function VehicleDetailPage({ params }: PageProps) {
                   </h1>
                   {vehicle.trim && <p className="text-gray-400 mb-4">{vehicle.trim}</p>}
 
-                  {vehicle.show_call_for_price ? (
-                    <p className="text-3xl font-black text-primary mb-4">Call for Price</p>
-                  ) : (
-                    <>
-                      <p className="text-3xl font-black text-primary mb-1">{formatPrice(vehicle.price)}</p>
-                      <div className="space-y-1 mb-4">
-                        {vehicle.show_cash_price && vehicle.cash_price && (
-                          <p className="text-sm text-gray-500">Cash Price: <span className="font-bold text-gray-700">{formatPrice(vehicle.cash_price)}</span></p>
-                        )}
-                        {vehicle.show_internet_price && vehicle.internet_price && (
-                          <p className="text-sm text-gray-500">Internet Price: <span className="font-bold text-gray-700">{formatPrice(vehicle.internet_price)}</span></p>
-                        )}
-                        {vehicle.show_msrp && vehicle.msrp && (
-                          <p className="text-sm text-gray-500 line-through">MSRP: {formatPrice(vehicle.msrp)}</p>
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <p className="text-3xl font-black text-primary mb-4">{formatPrice(vehicle.price)}</p>
 
                   {settings?.show_price_tagline && (
                     <p className="text-xs text-primary font-bold mb-4">{settings.price_tagline_text}</p>
