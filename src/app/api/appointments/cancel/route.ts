@@ -1,14 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
-import { createHash } from 'crypto';
-
-/** Regenerate the cancel token to validate it matches */
-function generateCancelToken(id: string, createdAt: string): string {
-  return createHash('sha256')
-    .update(`${id}:${createdAt}:tyfix-cancel-secret`)
-    .digest('hex')
-    .slice(0, 32);
-}
+import { verifyAppointmentToken } from '@/lib/appointment-token';
 
 const successHtml = (name: string) => `<!DOCTYPE html>
 <html lang="en">
@@ -104,8 +96,7 @@ export async function GET(request: Request) {
     }
 
     // Validate token
-    const expectedToken = generateCancelToken(appt.id, appt.created_at);
-    if (token !== expectedToken) {
+    if (!verifyAppointmentToken(appt.id, appt.created_at, token)) {
       return new NextResponse(errorHtml('Invalid or expired cancellation link.'), {
         status: 403,
         headers: { 'Content-Type': 'text/html' },

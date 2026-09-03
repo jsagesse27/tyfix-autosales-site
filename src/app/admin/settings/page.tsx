@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Save, CheckCircle2 } from 'lucide-react';
-import { clearCacheByKey } from '../actions';
+import { clearCacheByKey, setAdminPin } from '../actions';
 import type { SiteSettings } from '@/lib/types';
 import SignaturePad from '@/components/admin/SignaturePad';
 
@@ -12,6 +12,10 @@ export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // PIN is write-only: it's hashed server-side and never loaded back.
+  const [pinInput, setPinInput] = useState('');
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
   const supabase = createClient();
 
   useEffect(() => {
@@ -25,11 +29,29 @@ export default function AdminSettingsPage() {
   const handleSave = async () => {
     if (!settings) return;
     setSaving(true);
-    await supabase.from('site_settings').update({ ...settings, updated_at: new Date().toISOString() }).eq('id', settings.id);
+    // The PIN hash and failure counter are owned by the server (setAdminPin /
+    // the unvault route). Writing them back from a stale page load would
+    // clobber a PIN change or resurrect a cleared lockout.
+    const { admin_pin_hash, lock_failures, ...saveable } = settings as SiteSettings & { admin_pin_hash?: string };
+    void admin_pin_hash; void lock_failures;
+    await supabase.from('site_settings').update({ ...saveable, updated_at: new Date().toISOString() }).eq('id', settings.id);
     await clearCacheByKey('settings');
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  const savePin = async () => {
+    setPinSaving(true);
+    setPinMsg(null);
+    const res = await setAdminPin(pinInput);
+    setPinSaving(false);
+    if (res.ok) {
+      setPinInput('');
+      setPinMsg('PIN updated.');
+    } else {
+      setPinMsg(res.error || 'Could not save the PIN.');
+    }
   };
 
   const u = (field: keyof SiteSettings, value: string | boolean | number) => {
@@ -167,10 +189,29 @@ export default function AdminSettingsPage() {
           <div className="admin-card border-red-100">
             <h3 className="text-sm font-black text-red-500 uppercase tracking-widest mb-4">Security</h3>
             <div className="space-y-4">
-              <div><label className="block text-xs font-bold text-gray-500 mb-1 font-mono uppercase tracking-tighter">Lock Screen PIN</label><input type="password" maxLength={4} className="input-field border-red-100" value={settings.admin_pin || ''} onChange={(e) => u('admin_pin', e.target.value)} /></div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 mb-1 font-mono uppercase tracking-tighter">Lock Screen PIN</label>
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    maxLength={4}
+                    inputMode="numeric"
+                    placeholder="••••"
+                    className="input-field border-red-100"
+                    value={pinInput}
+                    onChange={(e) => { setPinInput(e.target.value); setPinMsg(null); }}
+                  />
+                  <button type="button" onClick={savePin} disabled={pinSaving} className="btn-secondary whitespace-nowrap">
+                    {pinSaving ? 'Saving...' : 'Set PIN'}
+                  </button>
+                </div>
+                {pinMsg && <p className="text-[10px] mt-1 font-medium text-red-600">{pinMsg}</p>}
+              </div>
               <div><label className="block text-xs font-bold text-gray-500 mb-1 font-mono uppercase tracking-tighter">Timeout (Minutes)</label><input type="number" className="input-field" value={settings.inactivity_timeout_minutes || 4320} onChange={(e) => u('inactivity_timeout_minutes', parseInt(e.target.value) || 4320)} /></div>
               <div className="p-3 bg-red-50/30 rounded-lg text-[10px] text-red-600 font-medium">
                 PIN is required to unlock the dashboard after the specified inactivity timeout.
+                It&apos;s stored hashed, so it can be set here but never read back. Until a PIN is set,
+                a locked session asks for a full login instead.
               </div>
             </div>
           </div>

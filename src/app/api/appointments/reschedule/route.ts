@@ -1,12 +1,11 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
-import { createHash } from 'crypto';
 import { buildAppointmentConfirmationEmail } from '@/lib/emails/appointment-confirmation';
+import { verifyAppointmentToken } from '@/lib/appointment-token';
 import { Resend } from 'resend';
 
-function generateToken(id: string, createdAt: string) {
-  return createHash('sha256').update(`${id}:${createdAt}:tyfix-cancel-secret`).digest('hex').slice(0, 32);
-}
+/** Columns the reschedule page actually renders. Deliberately not `*`. */
+const APPT_FIELDS = 'id, created_at, name, email, status, preferred_date, preferred_time, vehicle_interest, rescheduled_count';
 
 function slotToMinutes(slot: string): number {
   const [timePart, ampm] = slot.split(' ');
@@ -31,15 +30,18 @@ export async function GET(request: Request) {
   if (!id || !token) return NextResponse.json({ error: 'Invalid link.' }, { status: 400 });
 
   const supabase = createAdminClient();
-  const { data: appt, error } = await supabase.from('appointments').select('*').eq('id', id).single();
-  
+  const { data: appt, error } = await supabase.from('appointments').select(APPT_FIELDS).eq('id', id).single();
+
   if (error || !appt) return NextResponse.json({ error: 'Appointment not found.' }, { status: 404 });
+
+  // Validate the token before leaking anything about the appointment.
+  if (!verifyAppointmentToken(appt.id, appt.created_at, token)) {
+    return NextResponse.json({ error: 'Invalid or expired link.' }, { status: 403 });
+  }
+
   if (appt.status === 'cancelled') return NextResponse.json({ error: 'This appointment is already cancelled.' }, { status: 400 });
   if (appt.status === 'completed') return NextResponse.json({ error: 'This appointment is already completed.' }, { status: 400 });
-  
-  const expectedToken = generateToken(appt.id, appt.created_at);
-  if (token !== expectedToken) return NextResponse.json({ error: 'Invalid or expired link.' }, { status: 403 });
-  
+
   if (appt.rescheduled_count > 0) return NextResponse.json({ error: 'This appointment has already been rescheduled once. Please cancel and book a new one.' }, { status: 400 });
   
   const [y, m, d] = appt.preferred_date.split('-').map(Number);
@@ -64,10 +66,10 @@ export async function POST(request: Request) {
     if (!id || !token || !newDate || !newTime) return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
 
     const supabase = createAdminClient();
-    const { data: appt, error } = await supabase.from('appointments').select('*').eq('id', id).single();
+    const { data: appt, error } = await supabase.from('appointments').select(APPT_FIELDS).eq('id', id).single();
     if (error || !appt) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    if (token !== generateToken(appt.id, appt.created_at)) return NextResponse.json({ error: 'Invalid token' }, { status: 403 });
+    if (!verifyAppointmentToken(appt.id, appt.created_at, token)) return NextResponse.json({ error: 'Invalid token' }, { status: 403 });
     if (appt.status !== 'pending' && appt.status !== 'confirmed') return NextResponse.json({ error: 'Cannot reschedule this appointment' }, { status: 400 });
     if (appt.rescheduled_count > 0) return NextResponse.json({ error: 'Already rescheduled once' }, { status: 400 });
 

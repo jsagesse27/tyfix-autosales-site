@@ -1,22 +1,13 @@
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 import { isRateLimited, getClientIp, isBotHoneypot, cap } from '@/lib/rate-limiter';
 import { Resend } from 'resend';
 import { buildAppointmentConfirmationEmail } from '@/lib/emails/appointment-confirmation';
-import { createHash } from 'crypto';
+import { generateAppointmentToken } from '@/lib/appointment-token';
 
 // ============================================================
 // Helpers
 // ============================================================
-
-/** Generates a simple one-way token for cancel link validation */
-function generateCancelToken(id: string, createdAt: string): string {
-  return createHash('sha256')
-    .update(`${id}:${createdAt}:tyfix-cancel-secret`)
-    .digest('hex')
-    .slice(0, 32);
-}
 
 /** Format a YYYY-MM-DD date string as "Wednesday, May 28, 2026" */
 function formatDateLabel(dateStr: string): string {
@@ -85,7 +76,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = await createClient();
     const adminClient = createAdminClient();
 
     // — Double-book check before inserting —
@@ -97,7 +87,8 @@ export async function POST(request: Request) {
       return (hour * 60) + minute;
     }
 
-    const { data: existingSlots } = await supabase
+    // Admin client: `appointments` is no longer anon-readable.
+    const { data: existingSlots } = await adminClient
       .from('appointments')
       .select('preferred_time')
       .eq('preferred_date', preferred_date)
@@ -162,7 +153,7 @@ export async function POST(request: Request) {
     if (apiKey) {
       try {
         const resend = new Resend(apiKey);
-        const cancelToken = generateCancelToken(appt.id, appt.created_at);
+        const cancelToken = generateAppointmentToken(appt.id, appt.created_at);
         const { subject, html } = buildAppointmentConfirmationEmail({
           name,
           email,

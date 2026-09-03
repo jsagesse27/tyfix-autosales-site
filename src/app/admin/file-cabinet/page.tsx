@@ -2,15 +2,19 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Search, Download, Trash2, FileText, IdCard } from 'lucide-react';
-import { formatPrice, getOptimizedImageUrl } from '@/lib/utils';
+import { Search, Download, Trash2, FileText, IdCard, Mail } from 'lucide-react';
+import { formatPrice } from '@/lib/utils';
+import { signBillPaths, storagePathFromUrl } from '@/lib/bill-of-sale-urls';
 import type { BillOfSale } from '@/lib/types';
 
 export default function FileCabinetPage() {
   const [bills, setBills] = useState<BillOfSale[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  
+  // path -> signed URL. The bucket is private, so nothing is linkable without this.
+  const [signed, setSigned] = useState<Record<string, string>>({});
+  const [sendingId, setSendingId] = useState<string | null>(null);
+
   const supabase = createClient();
 
   const loadBills = async () => {
@@ -19,9 +23,48 @@ export default function FileCabinetPage() {
       .from('bill_of_sales')
       .select('*')
       .order('created_at', { ascending: false });
-    
-    setBills((data as BillOfSale[]) || []);
+
+    const rows = (data as BillOfSale[]) || [];
+    setBills(rows);
+
+    // One batch call for the whole page rather than a request per row.
+    const paths = rows.flatMap((b) => [
+      b.pdf_storage_path || storagePathFromUrl(b.pdf_public_url),
+      storagePathFromUrl(b.buyer_id_photo_url),
+    ]);
+    setSigned(await signBillPaths(supabase, paths));
+
     setLoading(false);
+  };
+
+  /** Re-send the bill of sale. Links expire, and old public ones are dead. */
+  const resendBill = async (bill: BillOfSale) => {
+    if (!bill.buyer_email) {
+      alert('No buyer email on file for this bill of sale.');
+      return;
+    }
+    if (!confirm(`Send the bill of sale to ${bill.buyer_email}?`)) return;
+
+    setSendingId(bill.id);
+    try {
+      const res = await fetch('/api/send-bill-of-sale', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ billId: bill.id }),
+      });
+      if (!res.ok) throw new Error('Send failed');
+      alert(`Sent to ${bill.buyer_email}.`);
+    } catch {
+      alert('Could not send the email. Please try again.');
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  /** Signed URL for a stored path or legacy public URL, if we have one. */
+  const urlFor = (stored: string | null) => {
+    const path = storagePathFromUrl(stored);
+    return path ? signed[path] : undefined;
   };
 
   useEffect(() => { loadBills(); }, []);
@@ -122,19 +165,28 @@ export default function FileCabinetPage() {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-end gap-2">
-                        <a 
-                          href={getOptimizedImageUrl(bill.pdf_public_url)} 
-                          target="_blank" 
-                          rel="noreferrer"
-                          className="p-2 text-gray-500 hover:text-primary rounded-lg hover:bg-primary/5 transition-colors"
-                          title="Download PDF"
-                        >
-                          <Download size={18} />
-                        </a>
-                        {bill.buyer_id_photo_url && (
-                          <a 
-                            href={bill.buyer_id_photo_url} 
-                            target="_blank" 
+                        {(() => {
+                          const pdfUrl = urlFor(bill.pdf_storage_path || bill.pdf_public_url);
+                          return pdfUrl ? (
+                            <a
+                              href={pdfUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-2 text-gray-500 hover:text-primary rounded-lg hover:bg-primary/5 transition-colors"
+                              title="Download PDF"
+                            >
+                              <Download size={18} />
+                            </a>
+                          ) : (
+                            <span className="p-2 text-gray-300" title="Document unavailable">
+                              <Download size={18} />
+                            </span>
+                          );
+                        })()}
+                        {bill.buyer_id_photo_url && urlFor(bill.buyer_id_photo_url) && (
+                          <a
+                            href={urlFor(bill.buyer_id_photo_url)}
+                            target="_blank"
                             rel="noreferrer"
                             className="p-2 text-gray-500 hover:text-amber-600 rounded-lg hover:bg-amber-50 transition-colors"
                             title="View Customer ID Photo"
@@ -142,7 +194,17 @@ export default function FileCabinetPage() {
                             <IdCard size={18} />
                           </a>
                         )}
-                        <button 
+                        {bill.buyer_email && (
+                          <button
+                            onClick={() => resendBill(bill)}
+                            disabled={sendingId === bill.id}
+                            className="p-2 text-gray-500 hover:text-blue-600 rounded-lg hover:bg-blue-50 transition-colors disabled:opacity-40"
+                            title={`Re-send to ${bill.buyer_email}`}
+                          >
+                            <Mail size={18} />
+                          </button>
+                        )}
+                        <button
                           onClick={() => deleteBill(bill.id, bill.pdf_storage_path)} 
                           className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
                           title="Delete Record"

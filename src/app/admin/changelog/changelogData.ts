@@ -16,6 +16,59 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'sep-3-2026',
+    date: 'September 3, 2026',
+    target: 'Executive Leadership',
+    title: 'Customer Document Security & Access Controls',
+    summary: 'Closed nine findings from a full security review of the site, five of them rated critical. The most serious: buyer ID photos and signed bills of sale were stored where anyone holding a direct link could open them, with no login required. Every customer document is now private and reachable only through the dashboard.',
+    sections: [
+      {
+        title: '1. Major Changes',
+        items: [
+          {
+            action: 'Private Document Storage with Expiring Links: Switched the bill-of-sale storage bucket to private and replaced every public file URL with a signed link that expires after 90 days. Added a Re-send button to the File Cabinet.',
+            explanation: 'Buyer driver\'s license photos and signed bills of sale used to sit at web addresses that would open for anyone who had the link. They are now sealed behind the login. Each time a document needs to go out, the system mints a fresh link that stops working after 90 days. If a past buyer says their old link is dead, open the File Cabinet and hit Re-send.'
+          },
+          {
+            action: 'Authentication Guard on Admin Endpoints: Added a server-side auth check to the bill-of-sale email route and the VIN scanner route, both of which previously accepted requests from anyone.',
+            explanation: 'Two of the tools behind the dashboard would answer any request that reached them, not just yours. Someone who found the address could have sent bills of sale from your domain or run up the VIN scanning bill on your account. Both now turn away anyone who is not logged in.'
+          },
+          {
+            action: 'Revoked Public Database Reads: Removed the policies that let the public browser key read the appointments and site_settings tables directly.',
+            explanation: 'The same key that loads the public website could also read your full appointment book, customer names and phone numbers included. That access is gone. The website now asks the server for only the pieces it needs to display.'
+          }
+        ]
+      },
+      {
+        title: '2. Access & Credentials',
+        items: [
+          {
+            action: 'Hashed Dashboard Lock PIN: Replaced the plain-text admin_pin column with a scrypt hash, written from the Settings page and never read back.',
+            explanation: 'Your 4-digit lock screen PIN was sitting in the database as readable text. It is now stored as a scrambled fingerprint that cannot be turned back into the number. You will need to set a new PIN once after this update, under Admin then Settings.'
+          },
+          {
+            action: 'Signed Appointment Links: Cancel and reschedule links in customer emails now carry a signature tied to one specific booking.',
+            explanation: 'The cancel links going out to customers could be edited by hand to cancel a different customer\'s appointment. Each link is now signed for a single booking and rejects anything altered. Links already sitting in customer inboxes stop working, which clears itself within a week since bookings only run 7 days out.'
+          }
+        ]
+      },
+      {
+        title: '3. What to Expect After This Update',
+        items: [
+          {
+            action: 'One-time re-login, and a new lock PIN must be set.',
+            explanation: 'Your saved dashboard session will ask for a full login once, and the lock screen needs a new PIN set in Settings before it will work again. Both are one-time and take a minute.'
+          },
+          {
+            action: 'Bill-of-sale links emailed before today no longer open.',
+            explanation: 'This is the intended result of sealing the storage, not a fault. The Re-send button in the File Cabinet issues a working replacement in one click if a buyer asks.'
+          }
+        ]
+      }
+    ],
+    conclusion: 'These findings came out of a security review run on July 27. Customer identity documents are the most sensitive data the dealership holds, and they now sit behind the same login that protects the rest of the dashboard. A second pass covering seven lower-severity items is scoped and not yet scheduled.'
+  },
+  {
     id: 'may-24-2026',
     date: 'May 24, 2026',
     target: 'Executive Leadership',
