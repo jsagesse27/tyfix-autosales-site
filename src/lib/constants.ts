@@ -86,3 +86,16 @@ export const YEAR_RANGES = [
   { value: 2010, label: '2010+' },
   { value: 2005, label: '2005+' },
 ];
+
+// ============================================================
+// TyFix Auto Sales — the dealership's own contact number.
+// The site_settings row (admin panel) is authoritative. These are the
+// fallbacks used when that read fails, and the value for the few surfaces
+// that render before settings are available.
+// Keep NAP character-identical with GBP, Yelp, Cars.com and BBB.
+// ============================================================
+
+export const PHONE_DISPLAY = '(929) 822-6401';
+export const PHONE_DIGITS = '9298226401';
+export const LOT_ADDRESS = '183 Bay 53rd St, Brooklyn, NY 11214';
+export const CONTACT_EMAIL = 'support@tyfixautosales.com';

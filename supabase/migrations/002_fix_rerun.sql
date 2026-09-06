@@ -84,8 +84,8 @@ INSERT INTO site_settings (
   phone_number, sms_number, contact_email, lot_address,
   hours_of_operation, footer_text, price_tagline_text, primary_color
 ) SELECT
-  '(555) 123-4567', '5551234567', 'info@tyfixauto.com',
-  'Coney Island, Brooklyn, NY 11224',
+  '(929) 822-6401', '9298226401', 'support@tyfixautosales.com',
+  '183 Bay 53rd St, Brooklyn, NY 11214',
   'Mon - Sat: 9:00 AM - 6:00 PM | Sunday: Closed',
   'Tell a friend to tell a friend, come shop with TyFix!',
   'The price you see is the price you pay.',

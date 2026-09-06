@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Phone, CalendarCheck } from 'lucide-react';
 import type { SiteSettings } from '@/lib/types';
+import { PHONE_DIGITS } from '@/lib/constants';
 import BookTestDrive from './BookTestDrive';
 
 export default function MobileStickyBar({ settings }: { settings: SiteSettings | null }) {
   const [isVisible, setIsVisible] = useState(true);
   const [showBooking, setShowBooking] = useState(false);
-  const phone = settings?.sms_number || '5551234567';
+  const phone = settings?.sms_number || PHONE_DIGITS;
 
   useEffect(() => {
     const handleScroll = () => setIsVisible(window.scrollY <= 100);

@@ -84,14 +84,14 @@ CREATE TABLE IF NOT EXISTS testimonials (
 -- ============================
 CREATE TABLE IF NOT EXISTS site_settings (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  phone_number TEXT NOT NULL DEFAULT '(555) 123-4567',
-  sms_number TEXT NOT NULL DEFAULT '5551234567',
-  contact_email TEXT NOT NULL DEFAULT 'info@tyfixauto.com',
-  lot_address TEXT NOT NULL DEFAULT '123 Auto Mall Dr, Houston, TX 77001',
+  phone_number TEXT NOT NULL DEFAULT '(929) 822-6401',
+  sms_number TEXT NOT NULL DEFAULT '9298226401',
+  contact_email TEXT NOT NULL DEFAULT 'support@tyfixautosales.com',
+  lot_address TEXT NOT NULL DEFAULT '183 Bay 53rd St, Brooklyn, NY 11214',
   hours_of_operation TEXT NOT NULL DEFAULT 'Mon - Sat: 9:00 AM - 6:00 PM | Sunday: Closed',
   google_maps_embed_url TEXT,
   directions_note TEXT,
-  footer_text TEXT NOT NULL DEFAULT 'Providing reliable, affordable transportation to the Houston community.',
+  footer_text TEXT NOT NULL DEFAULT 'Providing reliable, affordable transportation to the Brooklyn community.',
   legal_disclaimer TEXT,
   facebook_url TEXT,
   instagram_url TEXT,
@@ -186,8 +186,8 @@ INSERT INTO site_settings (
   phone_number, sms_number, contact_email, lot_address,
   hours_of_operation, footer_text, price_tagline_text, primary_color
 ) VALUES (
-  '(555) 123-4567', '5551234567', 'info@tyfixauto.com',
-  'Coney Island, Brooklyn, NY 11224',
+  '(929) 822-6401', '9298226401', 'support@tyfixautosales.com',
+  '183 Bay 53rd St, Brooklyn, NY 11214',
   'Mon - Sat: 9:00 AM - 6:00 PM | Sunday: Closed',
   'Tell a friend to tell a friend, come shop with TyFix!',
   'The price you see is the price you pay.',

@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS bot_settings (
   bot_name TEXT NOT NULL DEFAULT 'Ty',
   bot_personality TEXT NOT NULL DEFAULT 'Friendly, straight-talking car enthusiast who genuinely cares about helping people find the right car. Brooklyn through-and-through.',
   dealership_name TEXT NOT NULL DEFAULT 'TyFix Used Cars',
-  dealership_location TEXT NOT NULL DEFAULT 'Coney Island, Brooklyn, NY 11224',
+  dealership_location TEXT NOT NULL DEFAULT '183 Bay 53rd St, Brooklyn, NY 11214',
   payment_model TEXT NOT NULL DEFAULT 'cash-only',
   price_range TEXT NOT NULL DEFAULT 'Most cars under $7,500',
   greeting_message TEXT NOT NULL DEFAULT 'Hey! 👋 I''m Ty from TyFix Used Cars. Whether you''re looking for a specific ride or just browsing, I got you. What''s on your mind?',

@@ -2,6 +2,7 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getOptimizedImageUrl } from '@/lib/utils';
+import { PHONE_DISPLAY, LOT_ADDRESS } from '@/lib/constants';
 
 /**
  * TyFix AI Bot — Dealership Tool Definitions
@@ -203,8 +204,8 @@ export const dealershipTools = {
 
       if (error || !data) {
         return {
-          phone: '(555) 123-4567',
-          address: 'Coney Island, Brooklyn, NY 11224',
+          phone: PHONE_DISPLAY,
+          address: LOT_ADDRESS,
           hours: 'Mon - Sat: 9:00 AM - 6:00 PM | Sunday: Closed',
           directions: null,
         };

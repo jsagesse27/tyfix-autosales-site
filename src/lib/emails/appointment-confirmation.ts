@@ -3,6 +3,8 @@
 // Sent to customer on successful booking via Resend.
 // ============================================================
 
+import { PHONE_DISPLAY, PHONE_DIGITS, LOT_ADDRESS } from '@/lib/constants';
+
 interface AppointmentEmailData {
   name: string;
   email: string;
@@ -73,7 +75,7 @@ export function buildAppointmentConfirmationEmail(data: AppointmentEmailData): {
           <tr>
             <td style="padding:8px 0;">
               <span style="color:#64748b;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;">Location</span><br>
-              <span style="color:#0f172a;font-size:15px;font-weight:700;">183 Bay 53rd St, Brooklyn, NY 11214</span>
+              <span style="color:#0f172a;font-size:15px;font-weight:700;">${LOT_ADDRESS}</span>
             </td>
           </tr>
         </table>
@@ -119,8 +121,8 @@ export function buildAppointmentConfirmationEmail(data: AppointmentEmailData): {
     <!-- Footer -->
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 16px 16px;padding:20px;text-align:center;">
       <p style="color:#94a3b8;font-size:12px;margin:0 0 4px;">Questions? Call or text us:</p>
-      <a href="tel:+17189876543" style="color:#0f172a;font-size:16px;font-weight:900;text-decoration:none;">(718) 987-6543</a>
-      <p style="color:#cbd5e1;font-size:11px;margin:12px 0 0;">TyFix Auto Sales · 183 Bay 53rd St, Brooklyn, NY 11214</p>
+      <a href="tel:+1${PHONE_DIGITS}" style="color:#0f172a;font-size:16px;font-weight:900;text-decoration:none;">${PHONE_DISPLAY}</a>
+      <p style="color:#cbd5e1;font-size:11px;margin:12px 0 0;">TyFix Auto Sales · ${LOT_ADDRESS}</p>
     </div>
 
   </div>

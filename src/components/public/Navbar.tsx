@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Phone, Menu, X, MessageCircle } from 'lucide-react';
 import type { SiteSettings } from '@/lib/types';
+import { PHONE_DISPLAY, PHONE_DIGITS } from '@/lib/constants';
 
 const NAV_LINKS = [
   { label: 'Inventory', href: '/inventory' },
@@ -17,8 +18,8 @@ const NAV_LINKS = [
 export default function Navbar({ settings }: { settings: SiteSettings | null }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const phone = settings?.phone_number || '(555) 123-4567';
-  const smsNumber = settings?.sms_number || '5551234567';
+  const phone = settings?.phone_number || PHONE_DISPLAY;
+  const smsNumber = settings?.sms_number || PHONE_DIGITS;
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 40);

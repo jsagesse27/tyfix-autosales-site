@@ -10,6 +10,7 @@ import { getSystemPrompt } from '@/lib/ai/system-prompt';
 import { getCachedBotSettings } from '@/lib/cache';
 import { isRateLimited, getClientIp } from '@/lib/rate-limiter';
 import type { BotSettings } from '@/lib/types';
+import { PHONE_DISPLAY } from '@/lib/constants';
 
 export const maxDuration = 35;
 
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     if (botSettings && !botSettings.bot_enabled) {
       return new Response(
         JSON.stringify({
-          error: "We're not taking chat messages right now. Give us a call at (555) 123-4567!",
+          error: `We're not taking chat messages right now. Give us a call at ${PHONE_DISPLAY}!`,
         }),
         { status: 503, headers: { 'Content-Type': 'application/json' } }
       );
@@ -121,7 +122,7 @@ export async function POST(req: Request) {
     console.error('[AI Bot] All LLM providers failed:', lastError?.message);
     return new Response(
       JSON.stringify({
-        error: 'Our AI assistant is temporarily busy. Please try again in a moment or call us at (555) 123-4567.',
+        error: `Our AI assistant is temporarily busy. Please try again in a moment or call us at ${PHONE_DISPLAY}.`,
       }),
       { status: 503, headers: { 'Content-Type': 'application/json' } }
     );

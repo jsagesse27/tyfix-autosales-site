@@ -23,7 +23,7 @@ const DEFAULTS: Omit<BotSettings, 'id' | 'created_at' | 'updated_at'> = {
   bot_personality:
     'Friendly, straight-talking car enthusiast who genuinely cares about helping people find the right car. Brooklyn through-and-through.',
   dealership_name: 'TyFix Used Cars',
-  dealership_location: 'Coney Island, Brooklyn, NY 11224',
+  dealership_location: '183 Bay 53rd St, Brooklyn, NY 11214',
   payment_model: 'cash-only',
   price_range: 'Most cars under $7,500',
   greeting_message:

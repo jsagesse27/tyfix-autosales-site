@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { MapPin, Clock, Phone, CalendarCheck, MessageSquare } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { SiteSettings } from '@/lib/types';
+import { PHONE_DISPLAY, LOT_ADDRESS } from '@/lib/constants';
 import BookTestDrive from './BookTestDrive';
 
 interface ContactSectionProps {
@@ -11,8 +12,8 @@ interface ContactSectionProps {
 }
 
 export default function ContactSection({ settings }: ContactSectionProps) {
-  const phone = settings?.phone_number || '(555) 123-4567';
-  const address = settings?.lot_address || 'Coney Island, Brooklyn, NY 11224';
+  const phone = settings?.phone_number || PHONE_DISPLAY;
+  const address = settings?.lot_address || LOT_ADDRESS;
   const hours = settings?.hours_of_operation || 'Mon - Sat: 9:00 AM - 6:00 PM | Sunday: Closed';
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
