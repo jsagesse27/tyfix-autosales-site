@@ -187,13 +187,10 @@ export default function AcquisitionStep({
           />
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Stock #</label>
-            <input
-              className="input-field font-mono"
-              value={form.stock_number}
-              onChange={(e) => onChange('stock_number', e.target.value.toUpperCase())}
-              placeholder="TF-084"
-            />
-            <p className="mt-1 text-xs text-gray-400">Suggested next. Change it if you need to.</p>
+            <div className="input-field bg-gray-50 font-mono font-bold text-gray-700 select-all">
+              {form.stock_number || '—'}
+            </div>
+            <p className="mt-1 text-xs text-gray-400">Assigned by the system. It keys this car to the intake sheet.</p>
           </div>
         </div>
 
