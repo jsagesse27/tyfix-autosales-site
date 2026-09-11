@@ -1,0 +1,124 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+npm run dev      # Next.js dev server (http://localhost:3000)
+npm run build    # Production build
+npm run start    # Serve production build
+npm run lint     # ESLint (eslint-config-next)
+```
+
+No test suite exists. Supabase migrations live in `supabase/migrations/` (numbered SQL files, applied via the Supabase CLI/dashboard).
+
+## Stack
+
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Supabase (Postgres + Auth + Storage) · Vercel AI SDK · Resend (email) · deployed on Vercel. Path alias `@/*` → `src/*`.
+
+## Architecture
+
+Public dealership site + `/admin` dashboard for a used-car dealer (TyFix Auto Sales, Brooklyn NYC).
+
+### Supabase clients — pick the right one (`src/lib/supabase/`)
+This is the most important distinction in the codebase:
+- **`public.ts` (`createPublicClient`)** — cookie-less, anon key, read-only public data. Cookie-less on purpose so pages stay static/ISR-eligible and don't hammer the DB. Use for all public inventory/content reads.
+- **`admin.ts` (`createAdminClient`)** — service_role key, **bypasses RLS, server-only**. Never import into client components.
+- **`server.ts`** — cookie-bound SSR client for authenticated admin request context.
+- **`client.ts`** — browser client for admin UI auth flows.
+
+### Caching (`src/lib/cache.ts`)
+Public data is fetched through `unstable_cache` wrappers (`getCachedVehicles`, etc.) over `createPublicClient`. One Supabase read per revalidate window regardless of traffic. Tagged for on-demand revalidation from the admin dashboard. Add new public reads here, not ad-hoc.
+
+### Auth & the "vault" (`src/proxy.ts`, `src/app/api/auth/`, `src/hooks/useSessionLock.ts`)
+`proxy.ts` is the Next.js middleware guarding `/admin/*` and `/login`. Beyond normal Supabase auth there's a session-lock/vault layer: after inactivity, the admin session is AES-256-GCM encrypted (`src/lib/encryption.ts`, key derived from `SUPABASE_SERVICE_ROLE_KEY`) and stashed in the HTTP-only `_secure_admin_vault` cookie. `/api/auth/vault` encrypts, `/api/auth/unvault` restores. `useSessionLock` drives the timeout and cross-tab `BroadcastChannel` locking.
+
+### AI chatbot (`src/lib/ai/`, `src/app/api/chat/`)
+Triple-LLM failover router (`llm-router.ts`): **Groq → Gemini → Cerebras**, falling through on 429/errors with per-provider rate-limit tracking. `system-prompt.ts` holds the bot persona, `tools.ts` its tool definitions (inventory lookup, etc.). Streamed via Vercel AI SDK.
+
+### API routes (`src/app/api/`)
+Appointments (booking/slots/reschedule/cancel with email confirmations via `src/lib/emails/`), leads, subscribers, trade-in, VIN scan (`vpic.ts` → NHTSA vPIC decode), bill-of-sale PDF generation (`bill-of-sale-pdf.ts` + jsPDF, e-signature via react-signature-canvas), and the AutoConnect lead-forwarding flow.
+
+### SEO landing pages
+Several hardcoded route folders are location/intent SEO pages (`affordable-cars-nyc`, `cash-cars-brooklyn`, `no-credit-check-cars-brooklyn`, `used-cars-under-5000-brooklyn`). `sitemap.ts` and `robots.ts` are generated. SEO components in `src/components/seo/`.
+
+### Admin dashboard (`src/app/admin/`)
+Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `browser-image-compression`), leads, appointments, blog, testimonials, bot config, analytics, content/sections (editable homepage), file-cabinet (bills of sale), settings, changelog.
+
+## Conventions & constraints
+
+- **Security headers / CSP** are hand-maintained in `next.config.ts`. When adding a new external script, style, image host, iframe, or fetch target, update the corresponding CSP directive there or it will be blocked in production.
+- **Images are `unopt­imized`** (`next.config.ts`); remote hosts must be allowlisted in `remotePatterns`. `/storage/*` rewrites to Supabase storage.
+- **Rate limiting** via `src/lib/rate-limiter.ts`; bot protection via Cloudflare Turnstile (`src/lib/turnstile.ts`).
+- Vehicle dropdown/filter options are centralized in `src/lib/constants.ts` (shared by admin forms and public filters). New listings default to `hidden` status; stock numbers prefixed `TF-`.
+- Shared types live in `src/lib/types.ts`.
+- Design reference: `design-system/tyfix-auto-sales/MASTER.md`.
+
+## Environment variables
+
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (also the encryption seed), `GROQ_API_KEY`, `GEMINI_API_KEY`, `CEREBRAS_API_KEY`, `RESEND_API_KEY`, Turnstile keys, `GOOGLE_SERVICE_ACCOUNT_JSON`.
+
+### Intake sheet (`src/lib/intake-sheet.ts`, `src/app/api/sheet/`)
+
+The dealership's car-intake Google Sheet is Ty's book of record: it holds the
+acquisition and money columns the site never sees (purchase price, source,
+title, repairs, profit). `stock_number` is the shared key between it and the
+`vehicles` table, backfilled across all 83 vehicles on 2026-09-06.
+
+`GOOGLE_SERVICE_ACCOUNT_JSON` holds the full service account JSON and the
+account needs **Editor** on the sheet. Server-only — it must never reach the
+browser, which is why the admin page calls `/api/sheet/link` instead of the
+Sheets API directly.
+
+Writes are governed by two rules that live in `checkLink()` so no caller can
+skip them: **fill-only** (never overwrite a cell Ty typed) and **unique** (a
+stock number links to exactly one row, checked case-insensitively). Run
+`node --experimental-strip-types src/lib/intake-sheet.selfcheck.mts` after
+touching anything in `intake-sheet.ts` — the self-check covers the write rules,
+row building, the formulas and the appended-range parsing, with no network and
+no credential.
+
+#### Acquisition — the admin creates the row
+
+A car enters the business when Ty **buys** it. Recording that purchase in the
+admin (`/admin/inventory/new`, `AcquisitionStep.tsx`) is what creates both the
+Supabase row and the intake-sheet row, so nobody types into the sheet to add a
+car. The vehicle is saved `hidden`: it is a car the dealership owns, not yet a
+car the public should see.
+
+`POST /api/sheet/intake` takes `{ vehicleIds: string[] }` and nothing else. It
+re-reads every value from Supabase server-side, so nothing the browser claims
+about a purchase price can reach Ty's money columns. Single is an array of one;
+the batch grid sends the whole batch in one call.
+
+Three things about the write that are easy to undo by accident:
+
+- **`valueInputOption=USER_ENTERED`, never `RAW`.** Under `RAW` a formula is
+  stored as the literal text `=SUM(...)` and a date as the string `9/7/2026`.
+  Both look right in the cell and are dead to anything that adds them up.
+- **Two API calls, not one.** A formula needs its own row number, and the row
+  number is not known until the append returns. `appendIntakeRows()` appends,
+  reads `updates.updatedRange`, then writes the formula cells. A batch pays the
+  same two calls however many rows it writes.
+- **The app never writes Total Into Car, days in inventory or profit as
+  values.** Those three cells get formulas. The app must not assert a number Ty
+  could disagree with — 44 of his 173 historical profit figures already
+  disagree with the arithmetic, and those rows are left exactly as he typed
+  them.
+
+Repeat saves are safe: every stock number is checked against the sheet before
+appending, and one already present is skipped and reported. There is no
+`sheet_synced_at` column on purpose — a local flag is a second source of truth
+that can disagree with the sheet, and the lookup happens in the same request
+anyway. Skips and failures are always shown; a sheet write that reports nothing
+looks exactly like one that worked.
+
+Stock numbers come from `public.next_stock_number()` (a `security definer`
+function taking a transaction-scoped advisory lock), not from `max + 1` in the
+browser. The lock only serialises the read, so the **partial unique index on
+`stock_number`** is what actually makes a collision impossible — a batch must
+insert each vehicle before asking for the next number.
+
+`SheetLink.tsx` and `/api/sheet/link` stay as the path for a car that entered
+outside this flow. Anything added through the admin writes its own row.

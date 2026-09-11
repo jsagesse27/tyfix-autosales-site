@@ -11,13 +11,15 @@ import {
   YEARS, MAKES, BODY_TYPES, TRANSMISSIONS, FUEL_TYPES,
   DRIVETRAINS, CYLINDERS, EXTERIOR_COLORS, INTERIOR_COLORS,
   DOORS, FEATURED_LABELS, LISTING_STATUSES,
-  DEFAULT_LISTING_STATUS
+  DEFAULT_LISTING_STATUS, ACQUISITION_SOURCES, TITLE_STATUSES
 } from '@/lib/constants';
 import { generateVehicleSlug } from '@/lib/slug';
 import imageCompression from 'browser-image-compression';
 import { decodeSingleVin, decodeBatchVins, VinDecodeResult } from '@/lib/vpic';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import VinOverrideModal from '@/components/admin/VinOverrideModal';
+import SheetLink from './SheetLink';
+import AcquisitionStep from '@/components/admin/AcquisitionStep';
 
 const compressImage = async (file: File) => {
   const options = {
@@ -60,6 +62,13 @@ interface BatchRow {
   fuel_type: string; drivetrain: string; exterior_color: string; interior_color: string;
   listing_status: string; engine: string; cylinders: string;
   doors: string; condition_notes: string;
+  // Acquisition — the buy side, same fields as the single-vehicle step 1.
+  // Strings throughout because these are raw <input> values; handleBatchSave
+  // is the one place they become numbers, dates and booleans.
+  purchase_date: string; acquisition_source: string; purchase_price: string;
+  title_on_hand: string; title_status: string; whats_needed: string;
+  repair_cost_est: string; extra_fees: string; sellers_fee: string;
+  intake_notes: string;
 }
 
 const emptyBatchRow = (): BatchRow => ({
@@ -69,6 +78,9 @@ const emptyBatchRow = (): BatchRow => ({
   fuel_type: 'Gasoline', drivetrain: 'FWD', exterior_color: '', interior_color: '',
   listing_status: 'active', engine: '', cylinders: '',
   doors: '4', condition_notes: '',
+  purchase_date: '', acquisition_source: '', purchase_price: '',
+  title_on_hand: '', title_status: '', whats_needed: '',
+  repair_cost_est: '', extra_fees: '', sellers_fee: '', intake_notes: '',
 });
 
 export default function EditVehiclePage() {
@@ -114,25 +126,21 @@ export default function EditVehiclePage() {
         }
         
         newRows.push({
-          id: crypto.randomUUID(),
+          ...emptyBatchRow(),
           vin: res.vin,
-          year: res.year || '2012', 
-          make: res.make || 'Honda', 
-          model: res.model || '', 
+          year: res.year || '2012',
+          make: res.make || 'Honda',
+          model: res.model || '',
           trim: res.trim || '',
-          mileage: '100000', 
-          price: '0', 
-          body_type: res.body_type || 'Sedan', 
+          price: '0',
+          body_type: res.body_type || 'Sedan',
           transmission: res.transmission || 'Automatic',
-          fuel_type: res.fuel_type || 'Gasoline', 
-          drivetrain: res.drivetrain || 'FWD', 
-          exterior_color: '', 
-          interior_color: '',
-          listing_status: DEFAULT_LISTING_STATUS, 
-          engine: res.engine || '', 
+          fuel_type: res.fuel_type || 'Gasoline',
+          drivetrain: res.drivetrain || 'FWD',
+          listing_status: DEFAULT_LISTING_STATUS,
+          engine: res.engine || '',
           cylinders: res.cylinders || '',
-          doors: res.doors || '4', 
-          condition_notes: '', 
+          doors: res.doors || '4',
         });
         existingVins.add(res.vin);
       });
@@ -242,7 +250,16 @@ export default function EditVehiclePage() {
     inspection_status: 'pass' as string | null, history_report_url: '',
     listing_status: 'active', featured_label: '',
     sort_order: 0,
+    // Acquisition. title_on_hand is '' | 'yes' | 'no' in the UI because
+    // "not known yet" is a real answer and a checkbox cannot say it.
+    purchase_date: '', acquisition_source: '', purchase_price: 0,
+    title_on_hand: '', title_status: '', whats_needed: '',
+    repair_cost_est: 0, extra_fees: 0, sellers_fee: 0, intake_notes: '',
   });
+
+  /** Set once the new vehicle exists, so a retry updates instead of inserting. */
+  const [newVehicleId, setNewVehicleId] = useState<string | null>(null);
+  const [sheetStatus, setSheetStatus] = useState('');
 
   const [vinLoading, setVinLoading] = useState(false);
   const [vinError, setVinError] = useState('');
@@ -360,25 +377,13 @@ export default function EditVehiclePage() {
           const importRows: BatchRow[] = vinItems
             .filter(item => item.vin && item.vin.length >= 11)
             .map(item => ({
-              id: crypto.randomUUID(),
+              ...emptyBatchRow(),
               vin: item.vin,
               year: item.year || '2012',
               make: item.make || 'Honda',
               model: item.model || '',
-              trim: '',
-              mileage: '100000',
               price: '0',
-              body_type: 'Sedan',
-              transmission: 'Automatic',
-              fuel_type: 'Gasoline',
-              drivetrain: 'FWD',
-              exterior_color: '',
-              interior_color: '',
               listing_status: DEFAULT_LISTING_STATUS,
-              engine: '',
-              cylinders: '',
-              doors: '4',
-              condition_notes: '',
             }));
           if (importRows.length > 0) setBatchRows(importRows);
         }
@@ -388,38 +393,25 @@ export default function EditVehiclePage() {
     }
   }, [params.id]);
 
+  /**
+   * The stock number comes from Postgres, not from max+1 in the browser.
+   * Two people adding cars at once used to get the same number, which was
+   * cosmetic while it was a label and is not now that it keys Ty's sheet.
+   *
+   * A vehicle is created hidden. It is a car the dealership owns, not a car
+   * the public should see — listing it is a separate decision.
+   */
   const loadNewVehicleDefaults = async () => {
-    // Find the highest numeric stock number across ALL vehicles (not just most recent)
-    // to avoid gaps breaking the sequence
-    const { data } = await supabase
-      .from('vehicles')
-      .select('stock_number')
-      .not('stock_number', 'is', null);
-      
-    let maxNum = 0;
-    if (data) {
-      for (const row of data) {
-        const match = row.stock_number?.match(/(\d+)$/);
-        if (match) {
-          const n = parseInt(match[1], 10);
-          if (n > maxNum) maxNum = n;
-        }
-      }
-    }
-    
-    setForm(prev => ({ 
-      ...prev, 
-      stock_number: `TF-${(maxNum + 1).toString().padStart(3, '0')}`,
-      listing_status: 'active',
+    const { data, error } = await supabase.rpc('next_stock_number');
+    setForm(prev => ({
+      ...prev,
+      // An unreachable RPC leaves the field blank and editable rather than
+      // guessing a number that could already belong to another car.
+      stock_number: error ? '' : (data as string) ?? '',
+      listing_status: DEFAULT_LISTING_STATUS,
       inspection_status: 'pass'
     }));
-  };
-
-  // Returns the next available stock number given a set of already-used numbers
-  const getNextStockNumber = (usedNums: Set<number>): number => {
-    let n = 1;
-    while (usedNums.has(n)) n++;
-    return n;
+    if (error) setSheetStatus(`Could not get a stock number: ${error.message}. Type one in.`);
   };
 
   const loadVehicle = async () => {
@@ -438,13 +430,76 @@ export default function EditVehiclePage() {
         inspection_status: v.inspection_status, history_report_url: v.history_report_url || '',
         listing_status: v.listing_status, featured_label: v.featured_label || '',
         sort_order: v.sort_order,
+        purchase_date: v.purchase_date || '',
+        acquisition_source: v.acquisition_source || '',
+        purchase_price: v.purchase_price || 0,
+        title_on_hand: v.title_on_hand === null ? '' : v.title_on_hand ? 'yes' : 'no',
+        title_status: v.title_status || '',
+        whats_needed: v.whats_needed || '',
+        repair_cost_est: v.repair_cost_est || 0,
+        extra_fees: v.extra_fees || 0,
+        sellers_fee: v.sellers_fee || 0,
+        intake_notes: v.intake_notes || '',
       });
       setPhotos(v.photos?.sort((a, b) => a.sort_order - b.sort_order) || []);
     }
   };
 
-  const handleSave = async () => {
+  /**
+   * Append the intake-sheet rows for vehicles that are already saved.
+   *
+   * Returns whether the sheet now holds every one of them. Only ids are sent;
+   * the route re-reads the money from Supabase, so nothing the browser says
+   * about a purchase price can reach Ty's book of record.
+   *
+   * A skip is not a failure — it means the car was already on the sheet, which
+   * is the correct answer when someone saves twice. It is still reported.
+   * Nothing here is allowed to fail silently: a sheet write that says nothing
+   * is indistinguishable from one that worked.
+   */
+  const writeToIntakeSheet = async (vehicleIds: string[]): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/sheet/intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vehicleIds }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not write to the intake sheet.');
+
+      const appended: { stockNumber: string; row: number }[] = data.appended ?? [];
+      const skipped: { stockNumber: string; reason: string }[] = data.skipped ?? [];
+      const lines = [
+        appended.length
+          ? `✅ Intake sheet: ${appended.map((a) => `${a.stockNumber} → row ${a.row}`).join(', ')}`
+          : '',
+        ...skipped.map((sk) => `⚠️ ${sk.stockNumber || 'a vehicle'}: ${sk.reason}`),
+      ].filter(Boolean);
+      setSheetStatus(lines.join('\n'));
+      return skipped.length === 0;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Could not write to the intake sheet.';
+      setSheetStatus(
+        `❌ The vehicle was saved, but the intake sheet was not updated: ${reason}\n` +
+          'Save again to retry — it will not create a duplicate row.',
+      );
+      return false;
+    }
+  };
+
+  /**
+   * Save the vehicle, then write its row on the intake sheet.
+   *
+   * `after` is where to land: 'edit' opens the listing form on the saved car
+   * (what the old flow always did), 'list' goes back to inventory.
+   *
+   * THE SHEET APPEND NEVER BLOCKS OR ROLLS BACK THE INSERT. The vehicle record
+   * is the artifact that matters; a failed append is reported and fixed by
+   * saving again, which the sheet-side stock-number guard makes safe to repeat.
+   */
+  const handleSave = async (after: 'edit' | 'list' = 'edit') => {
     setSaving(true);
+    setSheetStatus('');
     const payload = {
       ...form,
       trim: form.trim || null,
@@ -457,6 +512,18 @@ export default function EditVehiclePage() {
       condition_notes: form.condition_notes || null,
       history_report_url: form.history_report_url || null,
       featured_label: form.featured_label || null,
+      // Acquisition. Empty is null, not zero — "no repairs" and "nobody has
+      // priced the repairs yet" are different answers and the sheet shows both.
+      purchase_date: form.purchase_date || null,
+      acquisition_source: form.acquisition_source.trim() || null,
+      purchase_price: form.purchase_price || null,
+      title_on_hand: form.title_on_hand === '' ? null : form.title_on_hand === 'yes',
+      title_status: form.title_status || null,
+      whats_needed: form.whats_needed.trim() || null,
+      repair_cost_est: form.repair_cost_est || null,
+      extra_fees: form.extra_fees || null,
+      sellers_fee: form.sellers_fee || null,
+      intake_notes: form.intake_notes.trim() || null,
       updated_at: new Date().toISOString(),
       slug: generateVehicleSlug({
         year: form.year,
@@ -468,34 +535,68 @@ export default function EditVehiclePage() {
     };
 
     if (isNew) {
-      const { data, error } = await supabase.from('vehicles').insert(payload).select().single();
-      if (error) {
-        alert(`❌ Failed to save vehicle: ${error.message}`);
+      // A failed sheet write leaves the operator on this screen to try again,
+      // and the vehicle is already saved by then. Without this id the retry
+      // would insert the car a second time — so the first save records it and
+      // every later attempt updates.
+      let vehicleId = newVehicleId;
+
+      if (!vehicleId) {
+        const { data, error } = await supabase.from('vehicles').insert(payload).select().single();
+        if (error) {
+          alert(`❌ Failed to save vehicle: ${error.message}`);
+          setSaving(false);
+          return;
+        }
+        if (!data) {
+          setSaving(false);
+          return;
+        }
+        vehicleId = data.id;
+        setNewVehicleId(vehicleId);
+
+        for (let i = 0; i < newVehiclePhotos.length; i++) {
+          const rawFile = newVehiclePhotos[i];
+          const file = await compressImage(rawFile);
+          const fileName = `${vehicleId}/${Date.now()}_${file.name}`;
+          const { error: uploadError } = await supabase.storage.from('vehicle-photos').upload(fileName, file);
+          if (!uploadError) {
+            const { data: urlData } = supabase.storage.from('vehicle-photos').getPublicUrl(fileName);
+            await supabase.from('vehicle_photos').insert({
+              vehicle_id: vehicleId,
+              storage_path: fileName,
+              public_url: urlData.publicUrl,
+              sort_order: i,
+            });
+          }
+        }
+      } else {
+        const { error } = await supabase.from('vehicles').update(payload).eq('id', vehicleId);
+        if (error) {
+          alert(`❌ Failed to save vehicle: ${error.message}`);
+          setSaving(false);
+          return;
+        }
+      }
+
+      if (!vehicleId) {
         setSaving(false);
         return;
       }
-      if (data) {
-        if (newVehiclePhotos.length > 0) {
-          for (let i = 0; i < newVehiclePhotos.length; i++) {
-            const rawFile = newVehiclePhotos[i];
-            const file = await compressImage(rawFile);
-            const fileName = `${data.id}/${Date.now()}_${file.name}`;
-            const { error: uploadError } = await supabase.storage.from('vehicle-photos').upload(fileName, file);
-            if (!uploadError) {
-              const { data: urlData } = supabase.storage.from('vehicle-photos').getPublicUrl(fileName);
-              await supabase.from('vehicle_photos').insert({
-                vehicle_id: data.id,
-                storage_path: fileName,
-                public_url: urlData.publicUrl,
-                sort_order: i,
-              });
-            }
-          }
-        }
-        await clearCacheByKey('vehicles');
-        router.push(`/admin/inventory/${data.id}`);
-        router.refresh();
+      await clearCacheByKey('vehicles');
+      const written = await writeToIntakeSheet([vehicleId]);
+      if (!written) {
+        // Stay put and show why. Navigating away would hide the one message
+        // saying Ty's sheet does not have this car on it.
+        setSaving(false);
+        return;
       }
+      if (after === 'list') {
+        router.push('/admin/inventory');
+      } else {
+        router.push(`/admin/inventory/${vehicleId}`);
+      }
+      router.refresh();
     } else {
       const { error } = await supabase.from('vehicles').update(payload).eq('id', params.id);
       if (error) {
@@ -512,23 +613,24 @@ export default function EditVehiclePage() {
   const handleBatchSave = async () => {
     setSaving(true);
     setBatchSaved(0);
+    setSheetStatus('');
     const valid = batchRows.filter((r) => r.model.trim() !== '');
     const failed: string[] = [];
+    const savedIds: string[] = [];
 
-    // Auto-generate stock numbers: find highest existing number first
-    const { data: existingStockData } = await supabase
-      .from('vehicles')
-      .select('stock_number')
-      .not('stock_number', 'is', null);
-    const usedNums = new Set<number>();
-    for (const row of existingStockData || []) {
-      const match = row.stock_number?.match(/(\d+)$/);
-      if (match) usedNums.add(parseInt(match[1], 10));
-    }
     for (let i = 0; i < valid.length; i++) {
       const r = valid[i];
       setBatchStatus(`Saving ${r.year} ${r.make} ${r.model}...`);
-      const newStockNumber = (() => { const n = getNextStockNumber(usedNums); usedNums.add(n); return `TF-${n.toString().padStart(3, '0')}`; })();
+      // One RPC per row, asked for immediately before that row's insert. The
+      // function's advisory lock only serialises the read, so asking for all
+      // of them up front would hand back the same number every time.
+      const { data: stockData, error: stockError } = await supabase.rpc('next_stock_number');
+      if (stockError) {
+        failed.push(`${r.year} ${r.make} ${r.model}: could not get a stock number (${stockError.message})`);
+        setBatchSaved(i + 1);
+        continue;
+      }
+      const newStockNumber = stockData as string;
       const { data, error } = await supabase.from('vehicles').insert({
         vin: r.vin || null,
         year: r.year, make: r.make, model: r.model, trim: r.trim || null,
@@ -541,6 +643,16 @@ export default function EditVehiclePage() {
         cylinders: r.cylinders || null,
         doors: parseInt(r.doors) || 4,
         condition_notes: r.condition_notes || null,
+        purchase_date: r.purchase_date || null,
+        acquisition_source: r.acquisition_source.trim() || null,
+        purchase_price: parseInt(r.purchase_price) || null,
+        title_on_hand: r.title_on_hand === '' ? null : r.title_on_hand === 'yes',
+        title_status: r.title_status || null,
+        whats_needed: r.whats_needed.trim() || null,
+        repair_cost_est: parseInt(r.repair_cost_est) || null,
+        extra_fees: parseInt(r.extra_fees) || null,
+        sellers_fee: parseInt(r.sellers_fee) || null,
+        intake_notes: r.intake_notes.trim() || null,
         stock_number: newStockNumber,
         listing_status: r.listing_status,
         slug: generateVehicleSlug({
@@ -558,6 +670,7 @@ export default function EditVehiclePage() {
 
       // Upload photos for this vehicle
       if (!error && data) {
+        savedIds.push(data.id);
         const rowFiles = batchFiles[r.id] || [];
         if (rowFiles.length > 0) {
           setBatchStatus(`Compressing and uploading ${rowFiles.length} photo${rowFiles.length > 1 ? 's' : ''} for ${r.year} ${r.make} ${r.model}...`);
@@ -581,13 +694,27 @@ export default function EditVehiclePage() {
       setBatchSaved(i + 1);
     }
     await clearCacheByKey('vehicles');
+
+    // One call for the whole batch, after every insert. The route re-reads each
+    // vehicle, so the sheet rows carry what Supabase stored, not what the grid
+    // still has on screen.
+    let sheetOk = true;
+    if (savedIds.length > 0) {
+      setBatchStatus(`Writing ${savedIds.length} row(s) to the intake sheet...`);
+      sheetOk = await writeToIntakeSheet(savedIds);
+    }
+
     setBatchStatus('');
     setSaving(false);
     if (failed.length > 0) {
       alert(`⚠️ ${failed.length} vehicle(s) failed to save:\n\n${failed.join('\n')}`);
     }
-    router.push('/admin/inventory');
-    router.refresh();
+    // Stay on the page when the sheet needs attention, or the only message
+    // saying so scrolls away with the route change.
+    if (sheetOk && failed.length === 0) {
+      router.push('/admin/inventory');
+      router.refresh();
+    }
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -834,6 +961,12 @@ export default function EditVehiclePage() {
             </div>
           </div>
 
+          <datalist id="acquisition-sources-batch">
+            {ACQUISITION_SOURCES.map((src) => <option key={src} value={src} />)}
+          </datalist>
+          {sheetStatus && (
+            <div className="mb-3 rounded border border-gray-200 p-3 text-sm whitespace-pre-line">{sheetStatus}</div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -858,6 +991,16 @@ export default function EditVehiclePage() {
                   <th className="py-2 px-2 text-left min-w-[150px]">Notes</th>
                   <th className="py-2 px-2 text-left">Status</th>
                   <th className="py-2 px-2 text-left">Photos</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 border-l border-amber-200 whitespace-nowrap">Bought</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Source</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Paid $</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Title?</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Title Status</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Needs</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Repair $</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Fees $</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Seller $</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Intake Notes</th>
                   <th className="py-2 px-2"></th>
                 </tr>
               </thead>
@@ -967,6 +1110,43 @@ export default function EditVehiclePage() {
                         )}
                       </div>
                     </td>
+                    <td className="py-1 px-1 bg-amber-50/40 border-l border-amber-200">
+                      <input className="input-field !py-1.5 text-xs w-32" type="date" value={row.purchase_date} onChange={(e) => updateBatchRow(row.id, 'purchase_date', e.target.value)} />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-32" list="acquisition-sources-batch" value={row.acquisition_source} onChange={(e) => updateBatchRow(row.id, 'acquisition_source', e.target.value)} placeholder="Nepa" />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.purchase_price} onChange={(e) => updateBatchRow(row.id, 'purchase_price', e.target.value)} placeholder="0" />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <select className="input-field !py-1.5 text-xs w-20" value={row.title_on_hand} onChange={(e) => updateBatchRow(row.id, 'title_on_hand', e.target.value)}>
+                        <option value="">—</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </select>
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <select className="input-field !py-1.5 text-xs w-32" value={row.title_status} onChange={(e) => updateBatchRow(row.id, 'title_status', e.target.value)}>
+                        <option value="">—</option>
+                        {TITLE_STATUSES.map((t) => <option key={t} value={t}>{t}</option>)}
+                      </select>
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-32" value={row.whats_needed} onChange={(e) => updateBatchRow(row.id, 'whats_needed', e.target.value)} placeholder="brakes" />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.repair_cost_est} onChange={(e) => updateBatchRow(row.id, 'repair_cost_est', e.target.value)} placeholder="0" />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.extra_fees} onChange={(e) => updateBatchRow(row.id, 'extra_fees', e.target.value)} placeholder="0" />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.sellers_fee} onChange={(e) => updateBatchRow(row.id, 'sellers_fee', e.target.value)} placeholder="0" />
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
+                      <input className="input-field !py-1.5 text-xs w-40" value={row.intake_notes} onChange={(e) => updateBatchRow(row.id, 'intake_notes', e.target.value)} placeholder="—" />
+                    </td>
                     <td className="py-1 px-1">
                       <button onClick={() => { setBatchRows((prev) => prev.filter((r) => r.id !== row.id)); setBatchFiles((prev) => { const n = {...prev}; delete n[row.id]; return n; }); }} className="text-gray-300 hover:text-red-500 p-1">
                         <Trash2 size={14} />
@@ -995,6 +1175,34 @@ export default function EditVehiclePage() {
   }
 
   // ===================== SINGLE VEHICLE MODE =====================
+  /* Adding a car starts with the purchase, because that is when the car
+     actually enters the business. The listing is a later, separate decision —
+     which is why the vehicle is saved hidden.
+     There is no second step held in state: both buttons save, and the save
+     navigates to the real edit route, which IS the listing form. */
+  if (isNew) {
+    return (
+      <div className="space-y-4">
+        <button onClick={() => router.push('/admin/inventory')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm font-medium">
+          <ArrowLeft size={16} /> Back to Inventory
+        </button>
+        <AcquisitionStep
+          form={form}
+          onChange={u}
+          onDecodeVin={handleVinLookup}
+          onScanVin={handleVinScan}
+          vinLoading={vinLoading}
+          vinError={vinError}
+          vinSuccess={vinSuccess}
+          saving={saving}
+          status={sheetStatus}
+          onContinue={() => handleSave('edit')}
+          onFinishLater={() => handleSave('list')}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
@@ -1002,7 +1210,7 @@ export default function EditVehiclePage() {
         <button onClick={() => router.push('/admin/inventory')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm font-medium">
           <ArrowLeft size={16} /> Back to Inventory
         </button>
-        <button onClick={handleSave} disabled={saving} className="btn-admin">
+        <button onClick={() => handleSave()} disabled={saving} className="btn-admin">
           <Save size={16} /> {saving ? 'Saving...' : 'Save Vehicle'}
         </button>
       </div>
@@ -1157,6 +1365,16 @@ export default function EditVehiclePage() {
           <input type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoUpload} />
         </label>
 
+        {/* What the intake sheet did on the last save. Never silent: a sheet
+            write that reports nothing looks exactly like one that worked. */}
+        {sheetStatus && (
+          <div className="rounded border border-gray-200 p-3 text-sm whitespace-pre-line">{sheetStatus}</div>
+        )}
+
+        {/* Intake-sheet link. The fallback for a car that entered outside this
+            flow — anything added here writes its own row. */}
+        {!isNew && !isBatch && <SheetLink stockNumber={form.stock_number} />}
+
         {/* Existing photos (not new) */}
         {!isNew && photos.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -1216,7 +1434,7 @@ export default function EditVehiclePage() {
       {/* Save Button */}
       <div className="flex justify-end gap-3">
         <button onClick={() => router.push('/admin/inventory')} className="btn-admin-outline">Cancel</button>
-        <button onClick={handleSave} disabled={saving} className="btn-admin">
+        <button onClick={() => handleSave()} disabled={saving} className="btn-admin">
           <Save size={16} /> {saving ? 'Saving...' : 'Save Vehicle'}
         </button>
       </div>

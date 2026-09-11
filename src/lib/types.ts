@@ -31,6 +31,19 @@ export interface Vehicle {
   sort_order: number;
   created_at: string;
   updated_at: string;
+  // Acquisition — the buy side, mirrored onto Ty's intake sheet. Nullable
+  // because the 83 legacy cars predate these columns. Money is integer dollars.
+  // Total Into Car and profit are deliberately absent: those are sheet formulas.
+  purchase_date: string | null;
+  acquisition_source: string | null;
+  purchase_price: number | null;
+  title_on_hand: boolean | null;
+  title_status: string | null;
+  whats_needed: string | null;
+  repair_cost_est: number | null;
+  extra_fees: number | null;
+  sellers_fee: number | null;
+  intake_notes: string | null;
   // Joined
   photos?: VehiclePhoto[];
 }

@@ -99,3 +99,29 @@ export const PHONE_DISPLAY = '(929) 822-6401';
 export const PHONE_DIGITS = '9298226401';
 export const LOT_ADDRESS = '183 Bay 53rd St, Brooklyn, NY 11214';
 export const CONTACT_EMAIL = 'support@tyfixautosales.com';
+
+// ============================================================
+// Acquisition — the buy side of a car.
+// Sources are seeded from Ty's own intake sheet, ordered by measured volume
+// across 195 vehicles (2026-09-06), so the dropdown reads back what he
+// already writes rather than asking him to learn new names. The form keeps a
+// free-text fallback: a new auction house must not need a deploy.
+// ============================================================
+
+export const ACQUISITION_SOURCES = [
+  'Adesa li',
+  'Nepa',
+  'Mike wholesale',
+  'Police auction',
+  'Sonny',
+  'John wholesale',
+  'Ig client',
+  'Showtime tow',
+  'Marketplace',
+];
+
+// Title Status and Title On Hand? are mixed up in the historical rows —
+// Title Status holds Clean/Rebuilt/Auction Papers but also Yes and No. New
+// rows stay clean because this is a dropdown and Title On Hand? is a boolean.
+// The old rows are left alone unless Ty asks.
+export const TITLE_STATUSES = ['Clean', 'Rebuilt', 'Salvage', 'Auction Papers'];

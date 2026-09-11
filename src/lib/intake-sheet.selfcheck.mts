@@ -1,0 +1,188 @@
+/**
+ * Self-check for the intake-sheet safety rules. No framework, no fixtures, no
+ * network, no credential — checkLink() and columnLetter() are pure, which is
+ * the whole reason they were split out of the I/O.
+ *
+ *   node --experimental-strip-types src/lib/intake-sheet.selfcheck.mts
+ *
+ * Run it after touching either rule. These two are what stand between a
+ * mis-click and a damaged book of record.
+ */
+
+import assert from 'node:assert/strict';
+import {
+  buildFormulaCells,
+  buildIntakeRow,
+  checkLink,
+  columnLetter,
+  firstRowOf,
+  formatSheetDate,
+  locate,
+  type IntakeVehicle,
+} from './intake-sheet.ts';
+
+assert.equal(columnLetter(0), 'A');
+assert.equal(columnLetter(1), 'B');
+assert.equal(columnLetter(25), 'Z');
+assert.equal(columnLetter(26), 'AA');
+assert.equal(columnLetter(27), 'AB');
+
+// Column 0 is Ty's row-number, 1 is Stock #, 3 is Make — the live layout.
+const STOCK = 1;
+const MAKE = 3;
+const grid = [
+  ['', 'Stock #', 'Year', 'Make', 'Model'],
+  ['1', 'TF-041', '2017', 'nissan', 'pathfinder'], // row 2, linked
+  ['2', '', '2012', 'nissan', 'altima'], // row 3, free
+  ['3', '', '', '', ''], // row 4, padding
+];
+
+const ok = checkLink(grid, STOCK, MAKE, 3, 'TF-090');
+assert.equal(ok.ok, true, 'a free vehicle row must accept a new stock number');
+assert.deepEqual(ok, { ok: true, row: 3, stockNumber: 'TF-090' });
+
+// FILL-ONLY: never overwrite something Ty typed.
+const filled = checkLink(grid, STOCK, MAKE, 2, 'TF-090');
+assert.equal(filled.ok, false, 'an occupied cell must be refused');
+assert.match((filled as { reason: string }).reason, /already reads TF-041/);
+
+// UNIQUE: one stock number, one row. Case-insensitive, or a lowercase typo
+// quietly creates a second link and the key stops being 1:1.
+assert.equal(checkLink(grid, STOCK, MAKE, 3, 'TF-041').ok, false);
+assert.equal(checkLink(grid, STOCK, MAKE, 3, 'tf-041').ok, false, 'case must not defeat the check');
+assert.match(
+  (checkLink(grid, STOCK, MAKE, 3, 'TF-041') as { reason: string }).reason,
+  /already on sheet row 2/,
+);
+
+// A padding row is not a vehicle. The sheet is padded to 1000 rows, so without
+// this a mis-typed row number writes into empty space and reports success.
+assert.equal(checkLink(grid, STOCK, MAKE, 4, 'TF-090').ok, false);
+assert.equal(checkLink(grid, STOCK, MAKE, 99, 'TF-090').ok, false, 'row past the end');
+
+// Whitespace is trimmed, blank is refused.
+assert.deepEqual(checkLink(grid, STOCK, MAKE, 3, '  TF-090  '), {
+  ok: true,
+  row: 3,
+  stockNumber: 'TF-090',
+});
+assert.equal(checkLink(grid, STOCK, MAKE, 3, '   ').ok, false);
+
+// ============================================================
+// Building a new row. The header below is the live one, read from the sheet on
+// 2026-09-10, trailing space on the last column included — locate() trims, and
+// a fixture that tidied it up would stop testing that.
+//
+// THIS FIXTURE IS THE ONLY THING THAT KNOWS WHAT THE SHEET LOOKS LIKE. Nothing
+// here reads the live sheet, so a column inserted there does not fail this file
+// — it makes it quietly describe a sheet that no longer exists. When the sheet
+// changes, this fixture changes by hand, in the same sitting. VIN was inserted
+// at F on 2026-09-10 and every index from Miles rightward moved one place.
+// ============================================================
+
+const HEADER = [
+  '', 'Stock #', 'Year', 'Make', 'Model', 'VIN', 'Miles', 'date of purchase',
+  'Acquisition Source', 'Title On Hand?', 'Title Status', 'Purchase Price ($)',
+  "What's Needed", 'Repair Cost (Est.) ($)', 'extra fees',
+  'sellers fee/carwash/gas', 'Total Into Car ($)', 'Asking Price ($)',
+  'Notes/Extras', 'Sold Price ($)', 'Sold Date', 'Sold To',
+  'days in inventory', 'profit', 'Gas spent / car wash ',
+];
+const col = locate(HEADER);
+assert.equal(col.stock, 1);
+assert.equal(col.vin, 5);
+assert.equal(col.purchase, 7);
+assert.equal(col.purchasePrice, 11);
+assert.equal(col.totalIntoCar, 16);
+assert.equal(col.profit, 23);
+
+assert.equal(formatSheetDate('2026-09-07'), '9/7/2026');
+assert.equal(formatSheetDate('2026-12-25'), '12/25/2026');
+// The whole reason this does not go through Date: UTC midnight renders as the
+// previous day in every timezone this dealership operates in.
+assert.equal(formatSheetDate('2026-01-01T00:00:00Z'), '1/1/2026');
+
+const car: IntakeVehicle = {
+  stock_number: 'TF-084', year: '2013', make: 'Honda', model: 'Accord',
+  // Deliberately lowercase: the uppercase and the placement are tested in one line.
+  vin: '1hgcm82633a004352',
+  mileage: 188346, purchase_date: '2026-09-07', acquisition_source: 'Nepa',
+  title_on_hand: true, title_status: 'Clean', purchase_price: 3200,
+  whats_needed: 'brakes', repair_cost_est: 450, extra_fees: 100,
+  sellers_fee: 75, price: 5999, intake_notes: 'runs clean',
+};
+const built = buildIntakeRow(car, '196', col, HEADER.length);
+
+assert.equal(built.length, 25, 'a row must be the full width of the sheet');
+assert.equal(built[0], '196');
+assert.equal(built[1], 'TF-084');
+assert.equal(built[4], 'Accord');
+assert.equal(built[5], '1HGCM82633A004352');
+assert.equal(built[7], '9/7/2026');
+assert.equal(built[8], 'Nepa');
+assert.equal(built[9], 'Yes');
+assert.equal(built[17], '5999');
+
+// Ty writes mileage in thousands and reads this sheet himself.
+assert.equal(built[6], '188k', '188346 must be written as 188k');
+assert.equal(buildIntakeRow({ ...car, mileage: null }, '1', col, 25)[6], '');
+
+// Money is a bare number. A '$' would store text and break every SUM on the
+// column; the column's own currency format is what renders $3,200.
+assert.equal(built[11], '3200');
+assert.equal(built[13], '450');
+for (const i of [11, 13, 14, 15, 17]) {
+  assert.doesNotMatch(built[i], /[$,]/, `money cell ${i} must be a bare number`);
+}
+
+// The three computed columns are left empty here — formulas fill them.
+for (const i of [col.totalIntoCar, col.daysInInventory, col.profit]) {
+  assert.equal(built[i], '', 'the app must never assert a computed number');
+}
+// A purchase is not a sale.
+for (const i of [col.soldPrice, col.soldDate]) {
+  assert.equal(built[i], '');
+}
+
+// title_on_hand is a boolean, and unknown is not the same as No.
+assert.equal(buildIntakeRow({ ...car, title_on_hand: false }, '1', col, 25)[9], 'No');
+assert.equal(buildIntakeRow({ ...car, title_on_hand: null }, '1', col, 25)[9], '');
+
+// ============================================================
+// Formulas.
+// ============================================================
+
+const formulas = buildFormulaCells(col, 197);
+assert.deepEqual(formulas, [
+  { column: 16, formula: '=SUM(L197,N197,O197,P197)' },
+  { column: 22, formula: '=IF(U197="","",U197-H197)' },
+  { column: 23, formula: '=IF(T197="","",T197-Q197)' },
+]);
+
+// SUM rather than K197+M197+...: 'extra fees' and 'sellers fee' carry text
+// entries today ('50 uber', '100 ra'). '+' turns one of those into #VALUE! for
+// the whole column; SUM ignores them. A future edit could quietly undo this.
+assert.match(formulas[0].formula, /^=SUM\(/, 'Total Into Car must use SUM, not +');
+assert.doesNotMatch(formulas[0].formula, /\+/);
+
+// Row numbers must track the row, or every appended formula reads one car's
+// costs against another car's sale.
+assert.equal(buildFormulaCells(col, 198)[0].formula, '=SUM(L198,N198,O198,P198)');
+
+// ============================================================
+// Where the append landed.
+// ============================================================
+
+assert.equal(firstRowOf("'Copy of car intake'!A197:X199"), 197);
+assert.equal(firstRowOf("'Copy of car intake'!A197"), 197);
+// Anchored to the '!' — a sheet name with digits in it must not read as the row.
+assert.equal(firstRowOf("'Copy of car intake 2'!A197:X199"), 197);
+assert.equal(firstRowOf(undefined), null, 'a missing range must be caught, not guessed');
+assert.equal(firstRowOf(''), null);
+
+console.log(
+  'Self-check PASSED — fill-only, unique (case-insensitive), vehicle-rows-only, ' +
+    'A1 math, row building (placement, VIN uppercased, bare money, 188k, empty ' +
+    'computed cells), ' +
+    'M/D/YYYY dates, SUM formulas, appended-range parsing.',
+);
