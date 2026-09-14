@@ -1,6 +1,6 @@
 'use client';
 
-import { ACQUISITION_SOURCES, TITLE_STATUSES } from '@/lib/constants';
+import { ACQUISITION_SOURCES, TITLE_STATUSES, VEHICLE_OWNERS } from '@/lib/constants';
 
 /**
  * The purchase card: what a car cost to get.
@@ -15,6 +15,8 @@ import { ACQUISITION_SOURCES, TITLE_STATUSES } from '@/lib/constants';
 
 export type PurchaseFieldValues = {
   stock_number: string;
+  /** 'tyfix' | 'suave'. Whose money bought the car. */
+  owner: string;
   purchase_date: string;
   acquisition_source: string;
   purchase_price: number;
@@ -35,7 +37,7 @@ type Props = {
   hint?: string;
 };
 
-function Money({
+export function Money({
   label, value, onChange, hint,
 }: { label: string; value: number; onChange: (v: number) => void; hint?: string }) {
   return (
@@ -63,6 +65,17 @@ export default function PurchaseFields({ form, onChange, title = 'The purchase',
       <h2 className={`text-lg font-bold ${hint ? '' : 'mb-4'}`}>{title}</h2>
       {hint && <p className="mt-1 mb-4 text-sm text-gray-500">{hint}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Whose car?</label>
+          <select
+            className="input-field"
+            value={form.owner}
+            onChange={(e) => onChange('owner', e.target.value)}
+          >
+            {VEHICLE_OWNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-gray-400">Goes on the sheet too, in the Owner column.</p>
+        </div>
         <div>
           <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Date of Purchase</label>
           <input

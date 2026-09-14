@@ -87,7 +87,7 @@ const HEADER = [
   "What's Needed", 'Repair Cost (Est.) ($)', 'extra fees',
   'sellers fee/carwash/gas', 'Total Into Car ($)', 'Asking Price ($)',
   'Notes/Extras', 'Sold Price ($)', 'Sold Date', 'Sold To',
-  'days in inventory', 'profit', 'Gas spent / car wash ',
+  'days in inventory', 'profit', 'Gas spent / car wash ', 'Owner',
 ];
 const col = locate(HEADER);
 assert.equal(col.stock, 1);
@@ -96,6 +96,8 @@ assert.equal(col.purchase, 7);
 assert.equal(col.purchasePrice, 11);
 assert.equal(col.totalIntoCar, 16);
 assert.equal(col.profit, 23);
+assert.equal(col.soldTo, 21);
+assert.equal(col.owner, 25); // appended 2026-09-14; nothing to its left moved
 
 assert.equal(formatSheetDate('2026-09-07'), '9/7/2026');
 assert.equal(formatSheetDate('2026-12-25'), '12/25/2026');
@@ -111,10 +113,11 @@ const car: IntakeVehicle = {
   title_on_hand: true, title_status: 'Clean', purchase_price: 3200,
   whats_needed: 'brakes', repair_cost_est: 450, extra_fees: 100,
   sellers_fee: 75, price: 5999, intake_notes: 'runs clean',
+  owner: 'Ty', sold_price: null, sold_date: null, sold_to: null,
 };
 const built = buildIntakeRow(car, '196', col, HEADER.length);
 
-assert.equal(built.length, 25, 'a row must be the full width of the sheet');
+assert.equal(built.length, 26, 'a row must be the full width of the sheet');
 assert.equal(built[0], '196');
 assert.equal(built[1], 'TF-084');
 assert.equal(built[4], 'Accord');
@@ -126,7 +129,7 @@ assert.equal(built[17], '5999');
 
 // Ty writes mileage in thousands and reads this sheet himself.
 assert.equal(built[6], '188k', '188346 must be written as 188k');
-assert.equal(buildIntakeRow({ ...car, mileage: null }, '1', col, 25)[6], '');
+assert.equal(buildIntakeRow({ ...car, mileage: null }, '1', col, HEADER.length)[6], '');
 
 // Money is a bare number. A '$' would store text and break every SUM on the
 // column; the column's own currency format is what renders $3,200.
@@ -140,14 +143,29 @@ for (const i of [11, 13, 14, 15, 17]) {
 for (const i of [col.totalIntoCar, col.daysInInventory, col.profit]) {
   assert.equal(built[i], '', 'the app must never assert a computed number');
 }
-// A purchase is not a sale.
-for (const i of [col.soldPrice, col.soldDate]) {
+// An unsold car writes nothing into the Sold columns...
+for (const i of [col.soldPrice, col.soldDate, col.soldTo]) {
   assert.equal(built[i], '');
 }
+// ...and a sold one writes all three, so Ty's profit and days-in-inventory
+// formulas compute on the row with nobody typing in the sheet.
+const sold: IntakeVehicle = {
+  ...car, sold_price: 5500, sold_date: '2026-10-01', sold_to: 'Jane Doe 5551234567',
+};
+const soldRow = buildIntakeRow(sold, '196', col, HEADER.length);
+assert.equal(soldRow[19], '5500');
+assert.equal(soldRow[20], '10/1/2026');
+assert.equal(soldRow[21], 'Jane Doe 5551234567');
+
+// Owner lands in the appended last column. The route has already turned the
+// database value into the label Ty reads; null (unknown value) writes nothing.
+assert.equal(built[25], 'Ty');
+assert.equal(buildIntakeRow({ ...car, owner: 'Suave' }, '1', col, HEADER.length)[25], 'Suave');
+assert.equal(buildIntakeRow({ ...car, owner: null }, '1', col, HEADER.length)[25], '');
 
 // title_on_hand is a boolean, and unknown is not the same as No.
-assert.equal(buildIntakeRow({ ...car, title_on_hand: false }, '1', col, 25)[9], 'No');
-assert.equal(buildIntakeRow({ ...car, title_on_hand: null }, '1', col, 25)[9], '');
+assert.equal(buildIntakeRow({ ...car, title_on_hand: false }, '1', col, HEADER.length)[9], 'No');
+assert.equal(buildIntakeRow({ ...car, title_on_hand: null }, '1', col, HEADER.length)[9], '');
 
 // ============================================================
 // Formulas.
@@ -220,6 +238,13 @@ assert.equal(
   'when the app and the sheet disagree, the app overwrites',
 );
 
+// The sale reaches an existing row, and the computed columns still never do.
+const soldChanged = new Set(buildUpdateCells(sold, existing, col, HEADER.length).map((c) => c.column));
+assert.ok(soldChanged.has(col.soldPrice) && soldChanged.has(col.soldDate) && soldChanged.has(col.soldTo));
+for (const i of [col.totalIntoCar, col.profit, col.daysInInventory]) {
+  assert.ok(!soldChanged.has(i), 'recording a sale must not write a computed cell');
+}
+
 // Nothing to do when everything matches — the caller reports "already matched".
 const matched = buildIntakeRow(later, '143', col, HEADER.length);
 assert.deepEqual(buildUpdateCells(later, matched, col, HEADER.length), []);
@@ -240,5 +265,5 @@ console.log(
     'A1 math, row building (placement, VIN uppercased, bare money, 188k, empty ' +
     'computed cells), ' +
     'M/D/YYYY dates, SUM formulas, appended-range parsing, update cells ' +
-    '(fill, never blank, app overwrites, keys and formulas untouched).',
+    '(fill, never blank, app overwrites, keys and formulas untouched), owner label, sale cells.',
 );

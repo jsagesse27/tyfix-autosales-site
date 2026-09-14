@@ -125,3 +125,12 @@ export const ACQUISITION_SOURCES = [
 // rows stay clean because this is a dropdown and Title On Hand? is a boolean.
 // The old rows are left alone unless Ty asks.
 export const TITLE_STATUSES = ['Clean', 'Rebuilt', 'Salvage', 'Auction Papers'];
+
+// Whose car it is. The VALUE is what the database and its CHECK constraint
+// know; the LABEL is what Ty reads in the sheet's Owner column. Default is
+// Ty because every legacy row is his.
+export const VEHICLE_OWNERS = [
+  { value: 'tyfix', label: 'Ty' },
+  { value: 'suave', label: 'Suave' },
+] as const;
+export const DEFAULT_VEHICLE_OWNER = 'tyfix';

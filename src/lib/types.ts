@@ -44,6 +44,10 @@ export interface Vehicle {
   extra_fees: number | null;
   sellers_fee: number | null;
   intake_notes: string | null;
+  owner: string;
+  sold_price: number | null;
+  sold_date: string | null;
+  sold_to: string | null;
   // Joined
   photos?: VehiclePhoto[];
 }

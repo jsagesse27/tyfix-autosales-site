@@ -11,7 +11,8 @@ import {
   YEARS, MAKES, BODY_TYPES, TRANSMISSIONS, FUEL_TYPES,
   DRIVETRAINS, CYLINDERS, EXTERIOR_COLORS, INTERIOR_COLORS,
   DOORS, FEATURED_LABELS, LISTING_STATUSES,
-  DEFAULT_LISTING_STATUS, ACQUISITION_SOURCES, TITLE_STATUSES
+  DEFAULT_LISTING_STATUS, ACQUISITION_SOURCES, TITLE_STATUSES,
+  VEHICLE_OWNERS, DEFAULT_VEHICLE_OWNER
 } from '@/lib/constants';
 import { generateVehicleSlug } from '@/lib/slug';
 import imageCompression from 'browser-image-compression';
@@ -21,6 +22,7 @@ import VinOverrideModal from '@/components/admin/VinOverrideModal';
 import SheetLink from './SheetLink';
 import AcquisitionStep from '@/components/admin/AcquisitionStep';
 import PurchaseFields from '@/components/admin/PurchaseFields';
+import SaleFields from '@/components/admin/SaleFields';
 
 const compressImage = async (file: File) => {
   const options = {
@@ -70,6 +72,7 @@ interface BatchRow {
   title_on_hand: string; title_status: string; whats_needed: string;
   repair_cost_est: string; extra_fees: string; sellers_fee: string;
   intake_notes: string;
+  owner: string;
 }
 
 const emptyBatchRow = (): BatchRow => ({
@@ -82,6 +85,7 @@ const emptyBatchRow = (): BatchRow => ({
   purchase_date: '', acquisition_source: '', purchase_price: '',
   title_on_hand: '', title_status: '', whats_needed: '',
   repair_cost_est: '', extra_fees: '', sellers_fee: '', intake_notes: '',
+  owner: DEFAULT_VEHICLE_OWNER,
 });
 
 export default function EditVehiclePage() {
@@ -256,6 +260,9 @@ export default function EditVehiclePage() {
     purchase_date: '', acquisition_source: '', purchase_price: 0,
     title_on_hand: '', title_status: '', whats_needed: '',
     repair_cost_est: 0, extra_fees: 0, sellers_fee: 0, intake_notes: '',
+    owner: DEFAULT_VEHICLE_OWNER,
+    // The sale. Shown only once the car is marked sold.
+    sold_price: 0, sold_date: '', sold_to: '',
   });
 
   /** Set once the new vehicle exists, so a retry updates instead of inserting. */
@@ -441,6 +448,10 @@ export default function EditVehiclePage() {
         extra_fees: v.extra_fees || 0,
         sellers_fee: v.sellers_fee || 0,
         intake_notes: v.intake_notes || '',
+        owner: v.owner || DEFAULT_VEHICLE_OWNER,
+        sold_price: v.sold_price || 0,
+        sold_date: v.sold_date || '',
+        sold_to: v.sold_to || '',
       });
       setPhotos(v.photos?.sort((a, b) => a.sort_order - b.sort_order) || []);
     }
@@ -532,6 +543,10 @@ export default function EditVehiclePage() {
       extra_fees: form.extra_fees || null,
       sellers_fee: form.sellers_fee || null,
       intake_notes: form.intake_notes.trim() || null,
+      owner: form.owner,
+      sold_price: form.sold_price || null,
+      sold_date: form.sold_date || null,
+      sold_to: form.sold_to.trim() || null,
       updated_at: new Date().toISOString(),
       slug: generateVehicleSlug({
         year: form.year,
@@ -663,6 +678,7 @@ export default function EditVehiclePage() {
         extra_fees: parseInt(r.extra_fees) || null,
         sellers_fee: parseInt(r.sellers_fee) || null,
         intake_notes: r.intake_notes.trim() || null,
+        owner: r.owner,
         stock_number: newStockNumber,
         listing_status: r.listing_status,
         slug: generateVehicleSlug({
@@ -1001,7 +1017,8 @@ export default function EditVehiclePage() {
                   <th className="py-2 px-2 text-left min-w-[150px]">Notes</th>
                   <th className="py-2 px-2 text-left">Status</th>
                   <th className="py-2 px-2 text-left">Photos</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 border-l border-amber-200 whitespace-nowrap">Bought</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 border-l border-amber-200 whitespace-nowrap">Whose</th>
+                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Bought</th>
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Source</th>
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Paid $</th>
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Title?</th>
@@ -1121,6 +1138,11 @@ export default function EditVehiclePage() {
                       </div>
                     </td>
                     <td className="py-1 px-1 bg-amber-50/40 border-l border-amber-200">
+                      <select className="input-field !py-1.5 text-xs w-20" value={row.owner} onChange={(e) => updateBatchRow(row.id, 'owner', e.target.value)}>
+                        {VEHICLE_OWNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    </td>
+                    <td className="py-1 px-1 bg-amber-50/40">
                       <input className="input-field !py-1.5 text-xs w-32" type="date" value={row.purchase_date} onChange={(e) => updateBatchRow(row.id, 'purchase_date', e.target.value)} />
                     </td>
                     <td className="py-1 px-1 bg-amber-50/40">
@@ -1332,6 +1354,8 @@ export default function EditVehiclePage() {
         title="Acquisition"
         hint="Fill in what you know. Saving writes these to the intake sheet."
       />
+
+      {form.listing_status === 'sold' && <SaleFields form={form} onChange={u} />}
 
       {/* Status & Labels */}
       <div className="admin-card">

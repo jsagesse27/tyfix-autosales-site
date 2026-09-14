@@ -119,6 +119,23 @@ that can disagree with the sheet, and the lookup happens in the same request
 anyway. Skips and failures are always shown; a sheet write that reports nothing
 looks exactly like one that worked.
 
+**Owner (2026-09-14).** Suave buys his own cars through the dealership, so
+every vehicle carries `owner` (`'tyfix'` | `'suave'`, CHECK constraint, default
+`'tyfix'` because every legacy row is Ty's). The database stores the value;
+the sheet's `Owner` column (Z, appended last so nothing shifted) shows the
+label, mapped in `route.ts` from `VEHICLE_OWNERS` so `intake-sheet.ts` keeps
+no app imports and its self-check runs under bare node. Blank on the sheet
+means Ty. The sheet has no total formulas, so Suave's rows pollute nothing;
+JOVIS's collector reads the column and reports one block per owner.
+
+**The sale (2026-09-14).** `sold_price`, `sold_date`, `sold_to` live on
+`vehicles`. The edit page shows "The sale" card (`SaleFields.tsx`) once a car
+is marked sold; the bill-of-sale modal fills the three FILL-ONLY (a value
+typed on the edit page is never overwritten by the PDF flow) and then calls
+`/api/sheet/intake`. Either path writes the sheet's Sold Price / Sold Date /
+Sold To cells, and Ty's `profit` and `days in inventory` formulas compute on
+that row with nobody typing in the sheet. Still no profit column anywhere.
+
 Stock numbers come from `public.next_stock_number()` (a `security definer`
 function taking a transaction-scoped advisory lock), not from `max + 1` in the
 browser. The lock only serialises the read, so the **partial unique index on

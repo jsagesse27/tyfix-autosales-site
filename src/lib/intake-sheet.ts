@@ -118,8 +118,10 @@ export function locate(header: string[]) {
     notes: at('Notes/Extras'),
     soldPrice: at('Sold Price ($)'),
     soldDate: at('Sold Date'),
+    soldTo: at('Sold To'),
     daysInInventory: at('days in inventory'),
     profit: at('profit'),
+    owner: at('Owner'), // added to the sheet 2026-09-14 at column Z; blank means Ty
   };
 }
 
@@ -292,6 +294,15 @@ export type IntakeVehicle = {
   sellers_fee: number | null;
   price: number | null;
   intake_notes: string | null;
+  /**
+   * The LABEL as the sheet shows it ('Ty', 'Suave'), not the database value.
+   * The route maps it (VEHICLE_OWNERS) before calling in; this module stays
+   * free of app imports so the self-check can run under bare node.
+   */
+  owner: string | null;
+  sold_price: number | null;
+  sold_date: string | null;
+  sold_to: string | null;
 };
 
 /**
@@ -325,8 +336,10 @@ const money = (n: number | null) =>
  *
  * Total Into Car, days in inventory and profit are left EMPTY here and filled
  * with formulas by buildFormulaCells(). The app must never assert a computed
- * number Ty could disagree with. The sold columns are left empty because this
- * row is a purchase; selling is a different event.
+ * number Ty could disagree with. The sold columns are written when the app
+ * knows the sale and left empty otherwise — the same fill-never-blank rule as
+ * every other cell — and Ty's profit and days-in-inventory formulas compute
+ * from them the moment they land.
  */
 export function buildIntakeRow(
   v: IntakeVehicle,
@@ -357,6 +370,10 @@ export function buildIntakeRow(
   put(col.sellersFee, money(v.sellers_fee));
   put(col.askingPrice, money(v.price));
   put(col.notes, v.intake_notes ?? '');
+  put(col.soldPrice, money(v.sold_price));
+  put(col.soldDate, v.sold_date ? formatSheetDate(v.sold_date) : '');
+  put(col.soldTo, v.sold_to ?? '');
+  put(col.owner, v.owner ?? '');
 
   return row;
 }

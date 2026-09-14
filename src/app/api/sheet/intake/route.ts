@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth-guard';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { syncIntakeRows, type IntakeVehicle } from '@/lib/intake-sheet';
+import { VEHICLE_OWNERS } from '@/lib/constants';
 
 /**
  * Create or update intake-sheet rows for vehicles already saved in Supabase.
@@ -23,7 +24,7 @@ import { syncIntakeRows, type IntakeVehicle } from '@/lib/intake-sheet';
 const COLUMNS =
   'stock_number, year, make, model, vin, mileage, purchase_date, acquisition_source, ' +
   'title_on_hand, title_status, purchase_price, whats_needed, repair_cost_est, ' +
-  'extra_fees, sellers_fee, price, intake_notes';
+  'extra_fees, sellers_fee, price, intake_notes, owner, sold_price, sold_date, sold_to';
 
 export async function POST(req: Request) {
   const user = await requireAdmin();
@@ -64,7 +65,14 @@ export async function POST(req: Request) {
     // rather than whatever order Postgres happened to return.
     // The select is untyped at the client, so the shape is asserted once here
     // rather than at every field. The column list above is what guarantees it.
-    const result = await syncIntakeRows(data as unknown as IntakeVehicle[]);
+    // The sheet shows the owner LABEL Ty reads, the database holds the value.
+    // Mapped here, not in intake-sheet.ts, so that module has no app imports
+    // and its self-check runs under bare node. An unknown value writes ''.
+    const vehicles = (data as unknown as IntakeVehicle[]).map((v) => ({
+      ...v,
+      owner: VEHICLE_OWNERS.find((o) => o.value === v.owner)?.label ?? null,
+    }));
+    const result = await syncIntakeRows(vehicles);
     return NextResponse.json(result);
   } catch (err) {
     // The message names the missing credential rather than a generic failure,

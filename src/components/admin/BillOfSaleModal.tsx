@@ -40,6 +40,8 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
 
   // Final confirmation step features
   const [markAsSold, setMarkAsSold] = useState(true);
+  /** What happened on the intake sheet. Shown on the last step, never swallowed. */
+  const [sheetStatus, setSheetStatus] = useState('');
   const [generatedPdfUrl, setGeneratedPdfUrl] = useState<string | null>(null);
   const [generatedBillId, setGeneratedBillId] = useState<string | null>(null);
   const [emailSending, setEmailSending] = useState(false);
@@ -155,9 +157,41 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
 
       if (dbError) throw dbError;
 
-      // 5. Update vehicle status if checked
+      // 5. Mark sold and record the sale on the vehicle — FILL-ONLY. A price
+      // or buyer already typed on the edit page is never overwritten by the
+      // PDF flow. The intake route then re-reads the row and writes the
+      // sheet's Sold columns, so Ty's profit formula computes by itself.
       if (markAsSold) {
-        await supabase.from('vehicles').update({ listing_status: 'sold' }).eq('id', vehicle.id);
+        const { data: current } = await supabase
+          .from('vehicles')
+          .select('sold_price, sold_date, sold_to')
+          .eq('id', vehicle.id)
+          .single();
+        await supabase.from('vehicles').update({
+          listing_status: 'sold',
+          sold_price: current?.sold_price ?? (parseInt(salePrice) || null),
+          sold_date: current?.sold_date ?? new Date().toISOString().slice(0, 10),
+          sold_to: current?.sold_to ?? ([buyerName, buyerPhone].filter(Boolean).join(' ') || null),
+        }).eq('id', vehicle.id);
+
+        try {
+          const res = await fetch('/api/sheet/intake', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicleIds: [vehicle.id] }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not write to the intake sheet.');
+          // A saved car is already on the sheet, so the answer is an update or a skip.
+          const up = (data.updated ?? [])[0];
+          setSheetStatus(
+            up ? `✅ Intake sheet updated: ${up.stockNumber} → row ${up.row} (${up.cells ? `${up.cells} cells` : 'already matched'})`
+              : `⚠️ Intake sheet: ${(data.skipped ?? [])[0]?.reason ?? 'nothing written'}`,
+          );
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'Could not write to the intake sheet.';
+          setSheetStatus(`❌ Sale recorded, but the intake sheet was not updated: ${reason}`);
+        }
       }
 
       // Sign the PDF for the download button — the bucket is private.
@@ -381,6 +415,7 @@ export default function BillOfSaleModal({ vehicle, onClose, onSuccess }: BillOfS
               <div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-2">Bill of Sale Generated!</h3>
                 <p className="text-gray-500">The PDF has been saved to your File Cabinet.{buyerIdPhoto ? ' ID photo archived.' : ''}</p>
+                {sheetStatus && <p className="mt-2 text-sm">{sheetStatus}</p>}
               </div>
               
               <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 w-full max-w-sm text-left space-y-4">
