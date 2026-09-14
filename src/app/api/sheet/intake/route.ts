@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth-guard';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { appendIntakeRows, type IntakeVehicle } from '@/lib/intake-sheet';
+import { syncIntakeRows, type IntakeVehicle } from '@/lib/intake-sheet';
 
 /**
- * Create intake-sheet rows for vehicles already saved in Supabase.
+ * Create or update intake-sheet rows for vehicles already saved in Supabase.
+ * A stock number not on the sheet gets a new row; one already there has its
+ * row updated cell by cell, so purchase details filled in later reach Ty.
  *
  * This is the second path in the app that can modify Ty's book of record, so
  * it is admin-guarded like /api/sheet/link.
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
     // rather than whatever order Postgres happened to return.
     // The select is untyped at the client, so the shape is asserted once here
     // rather than at every field. The column list above is what guarantees it.
-    const result = await appendIntakeRows(data as unknown as IntakeVehicle[]);
+    const result = await syncIntakeRows(data as unknown as IntakeVehicle[]);
     return NextResponse.json(result);
   } catch (err) {
     // The message names the missing credential rather than a generic failure,

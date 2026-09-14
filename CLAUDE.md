@@ -98,7 +98,7 @@ Three things about the write that are easy to undo by accident:
   stored as the literal text `=SUM(...)` and a date as the string `9/7/2026`.
   Both look right in the cell and are dead to anything that adds them up.
 - **Two API calls, not one.** A formula needs its own row number, and the row
-  number is not known until the append returns. `appendIntakeRows()` appends,
+  number is not known until the append returns. `syncIntakeRows()` appends,
   reads `updates.updatedRange`, then writes the formula cells. A batch pays the
   same two calls however many rows it writes.
 - **The app never writes Total Into Car, days in inventory or profit as
@@ -108,7 +108,12 @@ Three things about the write that are easy to undo by accident:
   them.
 
 Repeat saves are safe: every stock number is checked against the sheet before
-appending, and one already present is skipped and reported. There is no
+appending. One already present has its row **updated cell by cell** instead
+(the edit page carries the same purchase fields, so details filled in later
+reach Ty's row): a value the app knows is written, a blank in the app never
+blanks a sheet cell, formula and sold columns are never touched, and where the
+two disagree the app wins (decided 2026-09-14). A sync that changed nothing
+reports "already matched" rather than nothing. There is no
 `sheet_synced_at` column on purpose — a local flag is a second source of truth
 that can disagree with the sheet, and the lookup happens in the same request
 anyway. Skips and failures are always shown; a sheet write that reports nothing

@@ -20,6 +20,7 @@ import VinScannerButton from '@/components/admin/VinScannerButton';
 import VinOverrideModal from '@/components/admin/VinOverrideModal';
 import SheetLink from './SheetLink';
 import AcquisitionStep from '@/components/admin/AcquisitionStep';
+import PurchaseFields from '@/components/admin/PurchaseFields';
 
 const compressImage = async (file: File) => {
   const options = {
@@ -468,11 +469,18 @@ export default function EditVehiclePage() {
       if (!res.ok) throw new Error(data.error || 'Could not write to the intake sheet.');
 
       const appended: { stockNumber: string; row: number }[] = data.appended ?? [];
+      const updated: { stockNumber: string; row: number; cells: number }[] = data.updated ?? [];
       const skipped: { stockNumber: string; reason: string }[] = data.skipped ?? [];
       const lines = [
         appended.length
           ? `✅ Intake sheet: ${appended.map((a) => `${a.stockNumber} → row ${a.row}`).join(', ')}`
           : '',
+        // "already matched" rather than silence: a sync that changed nothing
+        // still ran, and must say so.
+        ...updated.map((up) =>
+          `✅ Intake sheet updated: ${up.stockNumber} → row ${up.row} (${
+            up.cells ? `${up.cells} cell${up.cells === 1 ? '' : 's'}` : 'already matched'
+          })`),
         ...skipped.map((sk) => `⚠️ ${sk.stockNumber || 'a vehicle'}: ${sk.reason}`),
       ].filter(Boolean);
       setSheetStatus(lines.join('\n'));
@@ -605,6 +613,8 @@ export default function EditVehiclePage() {
         return;
       }
       await clearCacheByKey('vehicles');
+      // The sheet never blocks the vehicle record; the status line is the report.
+      await writeToIntakeSheet([String(params.id)]);
     }
     setSaving(false);
   };
@@ -1315,6 +1325,13 @@ export default function EditVehiclePage() {
           </div>
         </div>
       </div>
+
+      <PurchaseFields
+        form={form}
+        onChange={u}
+        title="Acquisition"
+        hint="Fill in what you know. Saving writes these to the intake sheet."
+      />
 
       {/* Status & Labels */}
       <div className="admin-card">

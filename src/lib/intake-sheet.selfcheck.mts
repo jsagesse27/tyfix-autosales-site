@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {
   buildFormulaCells,
   buildIntakeRow,
+  buildUpdateCells,
   checkLink,
   columnLetter,
   firstRowOf,
@@ -170,6 +171,60 @@ assert.doesNotMatch(formulas[0].formula, /\+/);
 assert.equal(buildFormulaCells(col, 198)[0].formula, '=SUM(L198,N198,O198,P198)');
 
 // ============================================================
+// Updating a row that is already on the sheet. Purchase details arrive over
+// the days after the car does, so a re-save must reach the existing row —
+// cell by cell, never blanking what Ty typed, never touching a formula.
+// ============================================================
+
+const existing = new Array<string>(HEADER.length).fill('');
+existing[col.label] = '143';
+existing[col.stock] = 'TF-084';
+existing[col.make] = 'Honda';
+existing[col.purchase] = '9/7/2026';
+existing[col.purchasePrice] = ''; // blank on the sheet, app knows it
+existing[col.repairCost] = '1500'; // Ty typed it, app does not know it
+existing[col.totalIntoCar] = '=SUM(L143,N143,O143,P143)';
+
+const later: IntakeVehicle = {
+  ...car, purchase_price: 2500, repair_cost_est: null, purchase_date: '2026-09-07',
+  whats_needed: 'brakes',
+};
+const changed = buildUpdateCells(later, existing, col, HEADER.length);
+const changedCols = new Set(changed.map((c) => c.column));
+
+assert.ok(changedCols.has(col.purchasePrice), 'an empty sheet cell the app knows must be filled');
+assert.equal(changed.find((c) => c.column === col.purchasePrice)?.value, '2500');
+assert.ok(changedCols.has(col.whatsNeeded));
+// NEVER BLANK: the app's null must not erase what Ty typed.
+assert.ok(!changedCols.has(col.repairCost), 'a null in the app must leave the sheet cell alone');
+// Equal values are not rewritten.
+assert.ok(!changedCols.has(col.purchase), 'an unchanged value must not be written');
+// Keys and computed/sold columns are never in the update set.
+for (const i of [
+  col.label, col.stock, col.totalIntoCar, col.profit, col.daysInInventory,
+  col.soldPrice, col.soldDate,
+]) {
+  assert.ok(!changedCols.has(i), `column ${i} must never be updated by the app`);
+}
+for (const c of changed) {
+  assert.notEqual(c.value, '', 'an update must never write an empty string');
+}
+
+// APP WINS (decided 2026-09-14): two different non-empty values → the app's.
+// Flip this one assertion if the rule ever changes to fill-only.
+const disagree = [...existing];
+disagree[col.purchasePrice] = '2000';
+const overwrite = buildUpdateCells(later, disagree, col, HEADER.length);
+assert.equal(
+  overwrite.find((c) => c.column === col.purchasePrice)?.value, '2500',
+  'when the app and the sheet disagree, the app overwrites',
+);
+
+// Nothing to do when everything matches — the caller reports "already matched".
+const matched = buildIntakeRow(later, '143', col, HEADER.length);
+assert.deepEqual(buildUpdateCells(later, matched, col, HEADER.length), []);
+
+// ============================================================
 // Where the append landed.
 // ============================================================
 
@@ -184,5 +239,6 @@ console.log(
   'Self-check PASSED — fill-only, unique (case-insensitive), vehicle-rows-only, ' +
     'A1 math, row building (placement, VIN uppercased, bare money, 188k, empty ' +
     'computed cells), ' +
-    'M/D/YYYY dates, SUM formulas, appended-range parsing.',
+    'M/D/YYYY dates, SUM formulas, appended-range parsing, update cells ' +
+    '(fill, never blank, app overwrites, keys and formulas untouched).',
 );

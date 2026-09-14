@@ -261,14 +261,16 @@ export async function linkStockNumber(row: number, stockNumber: string): Promise
 }
 
 // ============================================================
-// Writing a NEW row — the acquisition path.
+// Writing and updating a row — the acquisition path.
 //
 // Everything above assumes the row already exists, because until now a car
 // entered the business by Ty typing it into this sheet. The admin is now the
-// place a purchase is recorded, so it has to create the row instead.
+// place a purchase is recorded, so it creates the row — and, because the
+// invoice, the title and the repair quote arrive over the days after the car
+// does, it updates the row when those numbers are filled in later.
 //
 // The builders below are pure so the self-check can reach them with no
-// network and no credential. appendIntakeRows() does the I/O.
+// network and no credential. syncIntakeRows() does the I/O.
 // ============================================================
 
 /** What the sheet needs to know about a car. A subset of the vehicles row. */
@@ -390,8 +392,51 @@ export function buildFormulaCells(col: IntakeColumns, row: number): FormulaCell[
   ];
 }
 
-export type AppendResult = {
+export type UpdateCell = { column: number; value: string };
+
+/**
+ * The cells that change when a car already on the sheet is saved again.
+ *
+ * Per cell, never per row. The rule is the same one sheet_writeback.py
+ * follows: a value the app knows is written, a value the app does not know
+ * leaves the cell alone. An admin save can therefore fill a blank or correct
+ * a number, but it can never erase something Ty typed.
+ *
+ * When both sides hold a value and they differ, THE APP WINS (decided
+ * 2026-09-14). The admin is where purchases are recorded and corrected; a
+ * value that cannot be corrected from the app sends Ty back to the sheet.
+ * Known ceiling: a price Ty fixes on the sheet reverts on the next app save
+ * of that car.
+ *
+ * The two keys are never touched. The formula and sold columns fall out on
+ * their own: buildIntakeRow() leaves them '' and '' is never written. The
+ * self-check asserts that explicitly rather than trusting the derivation.
+ */
+export function buildUpdateCells(
+  v: IntakeVehicle,
+  existing: string[],
+  col: IntakeColumns,
+  width: number,
+): UpdateCell[] {
+  const wanted = buildIntakeRow(v, '', col, width);
+  const cells: UpdateCell[] = [];
+  for (let i = 0; i < wanted.length; i++) {
+    if (i === col.label || i === col.stock) continue;
+    const value = wanted[i];
+    if (value === '') continue;
+    // ponytail: string equality after the app's own formatting. A sheet cell
+    // showing '1,500' against an app '1500' is rewritten with the same number,
+    // which is harmless under USER_ENTERED. Add a numeric compare if that
+    // ever shows up as noise in the status line.
+    if (cell(existing, i) === value) continue;
+    cells.push({ column: i, value });
+  }
+  return cells;
+}
+
+export type SyncResult = {
   appended: { stockNumber: string; row: number }[];
+  updated: { stockNumber: string; row: number; cells: number }[];
   skipped: { stockNumber: string; reason: string }[];
 };
 
@@ -401,7 +446,8 @@ function a1(column: number, row: number): string {
 }
 
 /**
- * Append one row per vehicle, then write the formulas into them.
+ * Append one row per vehicle not yet on the sheet, write the formulas into
+ * them, then update the rows of vehicles already there, cell by cell.
  *
  * TWO CALLS, NOT ONE. A formula needs its own row number and the row number is
  * not known until the append returns. The alternatives were INDIRECT("P"&ROW())
@@ -418,18 +464,18 @@ function a1(column: number, row: number): string {
  * column was considered and rejected — it is a second source of truth that can
  * disagree with the sheet, and the lookup is already happening here.
  */
-export async function appendIntakeRows(vehicles: IntakeVehicle[]): Promise<AppendResult> {
-  const appended: AppendResult['appended'] = [];
-  const skipped: AppendResult['skipped'] = [];
-  if (vehicles.length === 0) return { appended, skipped };
+export async function syncIntakeRows(vehicles: IntakeVehicle[]): Promise<SyncResult> {
+  const appended: SyncResult['appended'] = [];
+  const skipped: SyncResult['skipped'] = [];
+  if (vehicles.length === 0) return { appended, updated: [], skipped };
 
   const grid = await readGrid();
   if (grid.length === 0) throw new Error('The intake sheet is empty — no header row to write under.');
   const col = locate(grid[0]);
   const width = grid[0].length;
 
-  // Where a stock number already sits, so an accidental re-save is reported
-  // rather than duplicating the car.
+  // Where a stock number already sits, so a re-save updates that row instead
+  // of duplicating the car.
   const onSheet = new Map<string, number>();
   let maxLabel = 0;
   for (let i = 1; i < grid.length; i++) {
@@ -440,6 +486,7 @@ export async function appendIntakeRows(vehicles: IntakeVehicle[]): Promise<Appen
   }
 
   const toWrite: { vehicle: IntakeVehicle; stock: string }[] = [];
+  const toUpdate: { vehicle: IntakeVehicle; stock: string; row: number }[] = [];
   const seen = new Set<string>();
   for (const v of vehicles) {
     const stock = (v.stock_number ?? '').trim();
@@ -448,11 +495,6 @@ export async function appendIntakeRows(vehicles: IntakeVehicle[]): Promise<Appen
       continue;
     }
     const key = stock.toUpperCase();
-    const existing = onSheet.get(key);
-    if (existing) {
-      skipped.push({ stockNumber: stock, reason: `Already on sheet row ${existing}.` });
-      continue;
-    }
     // Also catches the same car twice inside one batch, which the grid cannot
     // see because none of these rows exist yet.
     if (seen.has(key)) {
@@ -460,15 +502,54 @@ export async function appendIntakeRows(vehicles: IntakeVehicle[]): Promise<Appen
       continue;
     }
     seen.add(key);
-    toWrite.push({ vehicle: v, stock });
+    const existing = onSheet.get(key);
+    if (existing) {
+      toUpdate.push({ vehicle: v, stock, row: existing });
+    } else {
+      toWrite.push({ vehicle: v, stock });
+    }
   }
-  if (toWrite.length === 0) return { appended, skipped };
 
+  const auth = client();
+
+  // ---- Append: rows not on the sheet yet. ----
+  if (toWrite.length > 0) {
+    await appendRows(auth, toWrite, maxLabel, col, width, appended);
+  }
+
+  // ---- Update: rows already there, one batchUpdate for every changed cell. ----
+  const changes = toUpdate.map(({ vehicle, stock, row }) => ({
+    stock, row, cells: buildUpdateCells(vehicle, grid[row - 1] ?? [], col, width),
+  }));
+  const data = changes.flatMap(({ row, cells }) =>
+    cells.map((c) => ({ range: a1(c.column, row), values: [[c.value]] })),
+  );
+  if (data.length > 0) {
+    await auth.fetch({
+      url: `${API}/${SHEET_ID}/values:batchUpdate`,
+      method: 'POST',
+      data: { valueInputOption: 'USER_ENTERED', data },
+    });
+  }
+  // Reported even at 0 cells: a sync that wrote nothing must still say it
+  // ran, or it looks like a sync that did not.
+  const updated = changes.map(({ stock, row, cells }) => ({ stockNumber: stock, row, cells: cells.length }));
+
+  return { appended, updated, skipped };
+}
+
+async function appendRows(
+  auth: JWT,
+  toWrite: { vehicle: IntakeVehicle; stock: string }[],
+  maxLabel: number,
+  col: IntakeColumns,
+  width: number,
+  appended: SyncResult['appended'],
+): Promise<void> {
   const values = toWrite.map(({ vehicle }, i) =>
     buildIntakeRow(vehicle, String(maxLabel + 1 + i), col, width),
   );
 
-  const auth = client();
   // OVERWRITE (the default) rather than INSERT_ROWS: append lands after the last
   // row CONTAINING DATA, and it only ever writes past that, so nothing can be
   // overwritten. INSERT_ROWS would shift the grid under anyone reading.
@@ -505,7 +586,6 @@ export async function appendIntakeRows(vehicles: IntakeVehicle[]): Promise<Appen
   });
 
   toWrite.forEach(({ stock }, i) => appended.push({ stockNumber: stock, row: firstRow + i }));
-  return { appended, skipped };
 }
 
 /**
