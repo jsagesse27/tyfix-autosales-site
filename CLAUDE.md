@@ -55,7 +55,7 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
 - Shared types live in `src/lib/types.ts`.
 - **SMS + email consent.** The disclosure lives once in `src/lib/consent.ts` and is rendered by
   `<ConsentCheckbox>` on every public form that collects a phone number; the five routes those
-  forms post to reject `consent !== true` server-side. `npm run check:consent` fails if a
+  forms post to reject `consent !== true` server-side. `npm run check:consent` (`consent.selfcheck.mts`) fails if a
   phone-collecting form drops the checkbox or a route drops the guard. `/privacy` and `/terms` are
   the public legal pages carriers check at number registration (added 2026-09-16).
 - Design reference: `design-system/tyfix-auto-sales/MASTER.md`.

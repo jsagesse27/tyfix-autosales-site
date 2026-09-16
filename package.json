@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:consent": "node --experimental-strip-types --no-warnings src/lib/consent.check.ts"
+    "check:consent": "node --experimental-strip-types --no-warnings src/lib/consent.selfcheck.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.54",

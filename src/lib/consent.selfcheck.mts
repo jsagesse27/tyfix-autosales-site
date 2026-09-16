@@ -1,4 +1,4 @@
-// src/lib/consent.check.ts — `npm run check:consent`
+// src/lib/consent.selfcheck.mts — `npm run check:consent`
 // Fails if the disclosure loses a required phrase, if any public form that
 // collects a phone number stops rendering <ConsentCheckbox>, or if any route
 // those forms post to stops rejecting an unconsented body. The form is not
@@ -32,4 +32,4 @@ for (const r of ['leads', 'trade-in', 'appointments', 'autoconnect', 'subscriber
   assert.ok(/consent\s*!==\s*true/.test(src), `api/${r} must reject a body without consent === true`);
 }
 
-console.log(`consent.check.ts — ok (${telForms.length} forms, 5 routes)`);
+console.log(`consent.selfcheck — ok (${telForms.length} forms, 5 routes)`);
