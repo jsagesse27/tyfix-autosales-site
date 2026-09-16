@@ -1,4 +1,5 @@
 'use client';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -22,7 +23,7 @@ export default function VehicleRequestFlow({ isOpen, onClose }: VehicleRequestFl
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [showAutoConnect, setShowAutoConnect] = useState(false);
   const [formData, setFormData] = useState({
-    vehicleType: '', budget: '', name: '', phone: '', email: '', notes: '', timeline: '', company_url: '',
+    vehicleType: '', budget: '', name: '', phone: '', email: '', notes: '', timeline: '', consent: false, company_url: '',
   });
 
   const totalSteps = 4;
@@ -50,7 +51,7 @@ export default function VehicleRequestFlow({ isOpen, onClose }: VehicleRequestFl
         body: JSON.stringify({
           name: formData.name, phone: formData.phone, email: formData.email,
           message, vehicle_of_interest: 'Vehicle Request', vehicle_id: null,
-          company_url: formData.company_url,
+          company_url: formData.company_url, consent: formData.consent,
         }),
       });
       if (!res.ok) throw new Error('Failed');
@@ -162,11 +163,12 @@ export default function VehicleRequestFlow({ isOpen, onClose }: VehicleRequestFl
                     <div className="relative"><User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="text" placeholder="Full Name" className="input-field pl-12 h-14" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} /></div>
                     <div className="relative"><Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="tel" placeholder="Phone Number" className="input-field pl-12 h-14" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} /></div>
                     <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="email" placeholder="Email Address (Optional)" className="input-field pl-12 h-14" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} /></div>
+                    <ConsentCheckbox checked={formData.consent} onChange={v => setFormData({...formData, consent: v})} />
                   </div>
                 </div>
                 <div className="flex gap-4 pt-2">
                   <button onClick={prevStep} className="btn-outline flex-1 h-14">Back</button>
-                  <button onClick={nextStep} disabled={!formData.name || !formData.phone} className="btn-primary flex-[2] h-14 disabled:opacity-50">
+                  <button onClick={nextStep} disabled={!formData.name || !formData.phone || !formData.consent} className="btn-primary flex-[2] h-14 disabled:opacity-50">
                     Continue <ChevronRight size={18} />
                   </button>
                 </div>

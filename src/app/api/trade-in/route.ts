@@ -29,6 +29,9 @@ export async function POST(request: Request) {
     if (!name || !phone) {
       return NextResponse.json({ error: 'Name and phone required' }, { status: 400 });
     }
+    if (body.consent !== true) {
+      return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
+    }
 
     const supabase = await createClient();
     const vehicleDesc = `${year} ${make} ${model} ${trim}`.trim();

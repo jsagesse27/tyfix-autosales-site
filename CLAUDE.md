@@ -53,6 +53,11 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
 - **Rate limiting** via `src/lib/rate-limiter.ts`; bot protection via Cloudflare Turnstile (`src/lib/turnstile.ts`).
 - Vehicle dropdown/filter options are centralized in `src/lib/constants.ts` (shared by admin forms and public filters). New listings default to `hidden` status; stock numbers prefixed `TF-`.
 - Shared types live in `src/lib/types.ts`.
+- **SMS + email consent.** The disclosure lives once in `src/lib/consent.ts` and is rendered by
+  `<ConsentCheckbox>` on every public form that collects a phone number; the five routes those
+  forms post to reject `consent !== true` server-side. `npm run check:consent` fails if a
+  phone-collecting form drops the checkbox or a route drops the guard. `/privacy` and `/terms` are
+  the public legal pages carriers check at number registration (added 2026-09-16).
 - Design reference: `design-system/tyfix-auto-sales/MASTER.md`.
 
 ## Environment variables

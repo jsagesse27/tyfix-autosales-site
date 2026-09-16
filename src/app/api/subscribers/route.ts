@@ -33,6 +33,9 @@ export async function POST(request: Request) {
     if (!firstName || !lastName || !email || !phone) {
       return NextResponse.json({ error: 'All fields required' }, { status: 400 });
     }
+    if (body.consent !== true) {
+      return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
+    }
 
     const supabase = await createClient();
     const { error } = await supabase.from('leads').insert({

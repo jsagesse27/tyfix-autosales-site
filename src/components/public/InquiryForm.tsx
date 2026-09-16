@@ -1,4 +1,5 @@
 'use client';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import React, { useState } from 'react';
 import { Send, CheckCircle2 } from 'lucide-react';
@@ -17,6 +18,7 @@ export default function InquiryForm({ vehicleOfInterest, vehicleId }: InquiryFor
     vehicle_of_interest: vehicleOfInterest || '',
     vehicle_id: vehicleId || '',
     company_url: '', // honeypot
+    consent: false,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -36,7 +38,7 @@ export default function InquiryForm({ vehicleOfInterest, vehicleId }: InquiryFor
 
       if (!res.ok) throw new Error('Failed to submit');
       setIsSubmitted(true);
-      setFormData({ name: '', phone: '', email: '', message: '', vehicle_of_interest: vehicleOfInterest || '', vehicle_id: vehicleId || '', company_url: '' });
+      setFormData({ name: '', phone: '', email: '', message: '', vehicle_of_interest: vehicleOfInterest || '', vehicle_id: vehicleId || '', company_url: '', consent: false });
     } catch {
       setError('Something went wrong. Please call us directly.');
     } finally {
@@ -115,12 +117,13 @@ export default function InquiryForm({ vehicleOfInterest, vehicleId }: InquiryFor
         value={formData.message}
         onChange={(e) => setFormData({ ...formData, message: e.target.value })}
       />
+      <ConsentCheckbox checked={formData.consent} onChange={v => setFormData({ ...formData, consent: v })} />
       {error && (
         <p className="text-danger text-sm">{error}</p>
       )}
       <button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !formData.consent}
         className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <Send size={18} />

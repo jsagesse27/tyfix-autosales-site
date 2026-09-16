@@ -38,6 +38,9 @@ export async function POST(request: Request) {
     if (!name || !phone || !budget) {
       return NextResponse.json({ error: 'Name, phone, and budget required' }, { status: 400 });
     }
+    if (body.consent !== true) {
+      return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
+    }
 
     const supabase = await createClient();
     const message = `AUTOCONNECT ENROLLMENT:\nBudget: $${budget}\nVehicle Type: ${vehicleType || 'Not specified'}\nPreferences: ${preferences || 'None'}\nYear Range: ${yearRange || 'Any'}\nMax Mileage: ${maxMileage || 'Any'}\nColor: ${colorPref || 'Any'}\nFlexibility: ${flexibility || 'Not specified'}\nDeposit Acknowledged: ${depositAck ? 'Yes' : 'No'}`;

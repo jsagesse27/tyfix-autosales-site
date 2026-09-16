@@ -1,4 +1,5 @@
 'use client';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -45,13 +46,13 @@ export default function TradeInCalculator() {
     isOriginalOwner: '', ownershipDuration: '',
     exteriorLook: '', dentsScratches: '', windshield: '', tireCondition: '', rust: '',
     interiorCondition: '', odors: '', warningLights: '', workingFeatures: '', lastOilChange: '', accidentHistory: '',
-    name: '', phone: '', email: '', notes: '', company_url: '',
+    name: '', phone: '', email: '', notes: '', company_url: '', consent: false,
   });
 
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
 
-  const u = useCallback((k: string, v: string) => setForm(p => ({ ...p, [k]: v })), []);
+  const u = useCallback((k: string, v: string | boolean) => setForm(p => ({ ...p, [k]: v })), []);
   const totalSteps = 6;
   const next = () => setStep(s => Math.min(s + 1, totalSteps));
   const prev = () => setStep(s => Math.max(s - 1, 1));
@@ -309,13 +310,14 @@ export default function TradeInCalculator() {
                   <div className="relative"><User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input required placeholder="Full Name" className="input-field pl-12 h-14" value={form.name} onChange={e => u('name', e.target.value)} /></div>
                   <div className="relative"><Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input required type="tel" placeholder="Phone Number" className="input-field pl-12 h-14" value={form.phone} onChange={e => u('phone', e.target.value)} /></div>
                   <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="email" placeholder="Email (Optional)" className="input-field pl-12 h-14" value={form.email} onChange={e => u('email', e.target.value)} /></div>
+                  <ConsentCheckbox checked={form.consent} onChange={v => u('consent', v)} />
                   {/* Honeypot */}
                   <input name="company_url" value={form.company_url} onChange={e => u('company_url', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} />
                 </div>
                 <div><Label>Anything else we should know?</Label><textarea rows={2} placeholder="Additional notes about your vehicle..." className="input-field resize-none p-4" value={form.notes} onChange={e => u('notes', e.target.value)} /></div>
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={handleSubmit} disabled={submitting || !form.name || !form.phone} className="btn-primary flex-[2] h-14 disabled:opacity-50">
+                  <button onClick={handleSubmit} disabled={submitting || !form.name || !form.phone || !form.consent} className="btn-primary flex-[2] h-14 disabled:opacity-50">
                     {submitting ? 'Submitting...' : 'Get My Quote'} <Send size={18} />
                   </button>
                 </div>

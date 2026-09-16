@@ -58,6 +58,9 @@ export async function POST(request: Request) {
     if (!name || !phone || !email || !preferred_date || !preferred_time || !vehicle_interest) {
       return NextResponse.json({ error: 'All required fields must be filled in.' }, { status: 400 });
     }
+    if (body.consent !== true) {
+      return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
+    }
 
     // — Basic date validation: up to 7 days out —
     const today = new Date();

@@ -1,4 +1,5 @@
 'use client';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -37,6 +38,7 @@ interface FormData {
   vehicleInterest: string;
   notes: string;
   honeypot: string;    // must be empty
+  consent: boolean;
 }
 
 // ── Constants ─────────────────────────────────────────────────
@@ -126,6 +128,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
     vehicleInterest: '',
     notes: '',
     honeypot: '',
+    consent: false,
   });
 
   const TOTAL_STEPS = 5;
@@ -138,7 +141,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
       setForm({
         agreed: false, date: '', dateLabel: '', time: '',
         name: '', phone: '', email: '', instagram: '',
-        vehicleInterest: '', notes: '', honeypot: '',
+        vehicleInterest: '', notes: '', honeypot: '', consent: false,
       });
       setSubmitError('');
       setAppointmentId('');
@@ -207,6 +210,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
           phone: form.phone,
           email: form.email,
           instagram: form.instagram,
+          consent: form.consent,
           preferred_date: form.date,
           preferred_time: form.time,
           vehicle_interest: form.vehicleInterest,
@@ -591,6 +595,8 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
                       <p className="text-xs text-slate-400 mt-1">We'll send your confirmation & cancellation link here.</p>
                     </div>
 
+                    <ConsentCheckbox checked={form.consent} onChange={(v) => upd('consent', v)} />
+
                     <div>
                       <label className="block text-xs font-black text-slate-500 uppercase tracking-widest mb-1">Instagram <span className="text-slate-300 font-medium normal-case tracking-normal">(optional)</span></label>
                       <input
@@ -646,7 +652,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
 
                   <button
                     onClick={handleSubmit}
-                    disabled={submitting || !form.name || !form.phone || !form.email || !form.vehicleInterest}
+                    disabled={submitting || !form.name || !form.phone || !form.email || !form.vehicleInterest || !form.consent}
                     className="w-full btn-primary mt-5 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {submitting ? (

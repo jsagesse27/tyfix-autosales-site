@@ -1,4 +1,5 @@
 'use client';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -125,10 +126,7 @@ export default function LeadCapturePopup({ settings }: LeadCapturePopupProps) {
                   <input required type="email" placeholder="Email Address" className="input-field h-12 text-sm" value={form.email} onChange={e => u('email', e.target.value)} />
                   <input required type="tel" placeholder="Phone Number" className="input-field h-12 text-sm" value={form.phone} onChange={e => u('phone', e.target.value)} />
                   <input placeholder="@instagram (optional)" className="input-field h-12 text-sm" value={form.instagram} onChange={e => u('instagram', e.target.value)} />
-                  <label className="flex items-start gap-2 cursor-pointer pt-1">
-                    <input type="checkbox" checked={form.consent} onChange={e => u('consent', e.target.checked)} className="mt-1 accent-primary w-4 h-4" />
-                    <span className="text-[11px] text-slate-500 leading-tight">I agree to receive calls, texts, and emails from TyFix Auto Sales about inventory updates and promotions.</span>
-                  </label>
+                  <ConsentCheckbox checked={form.consent} onChange={v => u('consent', v)} />
                   {/* Turnstile invisible widget container */}
                   <div ref={turnstileRef} />
                    <button type="submit" disabled={submitting || !form.consent} className="btn-primary w-full h-12 disabled:opacity-50 text-sm">

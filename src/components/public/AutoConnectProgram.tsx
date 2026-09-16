@@ -1,4 +1,5 @@
 'use client';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -22,7 +23,7 @@ export default function AutoConnectProgram() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
-    budget: '', vehicleType: '', preferences: '', yearRange: '', maxMileage: '', colorPref: '', flexibility: '', name: '', phone: '', email: '', depositAck: false, company_url: '',
+    budget: '', vehicleType: '', preferences: '', yearRange: '', maxMileage: '', colorPref: '', flexibility: '', name: '', phone: '', email: '', depositAck: false, consent: false, company_url: '',
   });
 
   const sectionRef = useReveal();
@@ -227,6 +228,7 @@ export default function AutoConnectProgram() {
                           <div className="relative"><User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input required placeholder="Full Name" className="input-field pl-12 h-14" value={form.name} onChange={e => u('name', e.target.value)} /></div>
                           <div className="relative"><Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input required type="tel" placeholder="Phone Number" className="input-field pl-12 h-14" value={form.phone} onChange={e => u('phone', e.target.value)} /></div>
                           <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="email" placeholder="Email (Optional)" className="input-field pl-12 h-14" value={form.email} onChange={e => u('email', e.target.value)} /></div>
+                          <ConsentCheckbox checked={form.consent} onChange={v => u('consent', v)} />
                           {/* Honeypot */}
                           <input name="company_url" value={form.company_url} onChange={e => u('company_url', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} />
                         </div>
@@ -236,7 +238,7 @@ export default function AutoConnectProgram() {
                         </label>
                         <div className="flex gap-4 pt-2">
                           <button onClick={() => setFormStep(1)} className="btn-outline flex-1 h-14"><ChevronLeft size={18} /> Back</button>
-                          <button onClick={handleSubmit} disabled={submitting || !form.name || !form.phone || !form.depositAck} className="btn-primary flex-[2] h-14 disabled:opacity-50">
+                          <button onClick={handleSubmit} disabled={submitting || !form.name || !form.phone || !form.depositAck || !form.consent} className="btn-primary flex-[2] h-14 disabled:opacity-50">
                             {submitting ? 'Submitting...' : 'Submit Enrollment'} <Send size={18} />
                           </button>
                         </div>

@@ -64,6 +64,8 @@ export default function Footer({ settings, content }: FooterProps) {
               <li><Link href="/visit-us" className="hover:text-white transition-colors">Visit Us</Link></li>
               <li><Link href="/blog" className="hover:text-white transition-colors">Blog</Link></li>
               <li><Link href="/#about" className="hover:text-white transition-colors">Why Cash?</Link></li>
+              <li><Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="hover:text-white transition-colors">Terms</Link></li>
             </ul>
           </div>
 
