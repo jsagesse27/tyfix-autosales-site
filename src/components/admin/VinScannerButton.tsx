@@ -38,9 +38,9 @@ export default function VinScannerButton({
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    e.target.value = ''; // Reset so same file can be re-selected
 
     setStatus('compressing');
     setResult(null);
@@ -62,6 +62,7 @@ export default function VinScannerButton({
         reader.readAsDataURL(compressed);
       });
 
+      input.value = ''; // Reset after the read: iOS revokes the file once the input clears
       setStatus('scanning');
 
       const res = await fetch('/api/vin-scan', {
@@ -94,6 +95,7 @@ export default function VinScannerButton({
         setResult(null);
       }, 4000);
     } catch (err: any) {
+      input.value = '';
       setStatus('error');
       setErrorMsg(`Failed to process photo: ${err?.message || err}`);
     }
