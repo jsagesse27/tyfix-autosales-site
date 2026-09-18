@@ -156,7 +156,7 @@ export async function POST(req: Request) {
     if (process.env.GROQ_API_KEY) {
       try {
         result = await extractVin(
-          groq('meta-llama/llama-4-scout-17b-16e-instruct'),
+          groq('qwen/qwen3.6-27b'),
           imageBase64,
           mimeType
         );
@@ -170,7 +170,7 @@ export async function POST(req: Request) {
     if ((!result || !result.vin) && process.env.GEMINI_API_KEY) {
       try {
         result = await extractVin(
-          google('gemini-2.0-flash'),
+          google('gemini-3.6-flash'),
           imageBase64,
           mimeType
         );

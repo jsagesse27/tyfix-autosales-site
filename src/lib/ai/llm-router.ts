@@ -60,7 +60,7 @@ export function getModel(): ModelChoice {
   // Fallback to Gemini (most generous RPD)
   if (now > providerStates.gemini.rateLimitedUntil) {
     return {
-      model: google('gemini-2.0-flash'),
+      model: google('gemini-3.6-flash'),
       providerName: 'gemini',
     };
   }
@@ -80,7 +80,7 @@ export function getModel(): ModelChoice {
 
   const soonest = sorted[0].name;
   if (soonest === 'groq') return { model: groq('llama-3.3-70b-versatile'), providerName: 'groq' };
-  if (soonest === 'gemini') return { model: google('gemini-2.0-flash'), providerName: 'gemini' };
+  if (soonest === 'gemini') return { model: google('gemini-3.6-flash'), providerName: 'gemini' };
   return { model: cerebras('llama-3.3-70b'), providerName: 'cerebras' };
 }
 
