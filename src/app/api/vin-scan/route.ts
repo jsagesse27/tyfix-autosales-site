@@ -89,7 +89,7 @@ async function extractVin(
         ],
       },
     ],
-    maxOutputTokens: 100,
+    maxOutputTokens: 2000, // reasoning models spend output tokens thinking; 100 truncated the JSON
     temperature: 0.1, // Low temp for precise extraction
   });
 
@@ -156,7 +156,7 @@ export async function POST(req: Request) {
     if (process.env.GROQ_API_KEY) {
       try {
         result = await extractVin(
-          groq('qwen/qwen3.6-27b'),
+          groq('qwen/qwen3.8-27b'),
           imageBase64,
           mimeType
         );
