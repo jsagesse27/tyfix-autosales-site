@@ -51,7 +51,7 @@ export default function VinScannerButton({
       const compressed = await imageCompression(file, {
         maxSizeMB: 0.5,
         maxWidthOrHeight: 1280,
-        useWebWorker: true,
+        useWebWorker: false, // blob worker failed in prod bundles; one photo on the main thread is fine
       });
 
       // Convert to base64
@@ -93,9 +93,9 @@ export default function VinScannerButton({
         setStatus('idle');
         setResult(null);
       }, 4000);
-    } catch {
+    } catch (err: any) {
       setStatus('error');
-      setErrorMsg('Failed to process photo. Please try again.');
+      setErrorMsg(`Failed to process photo: ${err?.message || err}`);
     }
   };
 
