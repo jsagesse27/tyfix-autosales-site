@@ -173,20 +173,25 @@ assert.equal(buildIntakeRow({ ...car, title_on_hand: null }, '1', col, HEADER.le
 
 const formulas = buildFormulaCells(col, 197);
 assert.deepEqual(formulas, [
-  { column: 16, formula: '=SUM(L197,N197,O197,P197)' },
-  { column: 22, formula: '=IF(U197="","",U197-H197)' },
-  { column: 23, formula: '=IF(T197="","",T197-Q197)' },
+  { column: 16, formula: '=IF(L197="","",SUM(L197,N197,O197,P197))' },
+  { column: 22, formula: '=IF(OR(U197="",H197=""),"",U197-H197)' },
+  { column: 23, formula: '=IF(OR(T197="",Q197=""),"",T197-Q197)' },
 ]);
 
 // SUM rather than K197+M197+...: 'extra fees' and 'sellers fee' carry text
 // entries today ('50 uber', '100 ra'). '+' turns one of those into #VALUE! for
 // the whole column; SUM ignores them. A future edit could quietly undo this.
-assert.match(formulas[0].formula, /^=SUM\(/, 'Total Into Car must use SUM, not +');
+assert.match(formulas[0].formula, /SUM\(/, 'Total Into Car must use SUM, not +');
+
+// Blank until the inputs exist: no purchase price must not read as $0 cost,
+// or the whole sale shows up as profit.
+assert.match(formulas[0].formula, /^=IF\(L197="",""/, 'no purchase price, no total');
+assert.match(formulas[2].formula, /OR\(T197="",Q197=""\)/, 'no cost, no profit');
 assert.doesNotMatch(formulas[0].formula, /\+/);
 
 // Row numbers must track the row, or every appended formula reads one car's
 // costs against another car's sale.
-assert.equal(buildFormulaCells(col, 198)[0].formula, '=SUM(L198,N198,O198,P198)');
+assert.equal(buildFormulaCells(col, 198)[0].formula, '=IF(L198="","",SUM(L198,N198,O198,P198))');
 
 // ============================================================
 // Updating a row that is already on the sheet. Purchase details arrive over

@@ -387,6 +387,12 @@ export type FormulaCell = { column: number; formula: string };
  * today ('50 uber', '100 ra'), and '+' turns one of those into #VALUE! for
  * the whole column while SUM ignores them.
  *
+ * Each formula stays BLANK until its inputs exist. A car with no purchase
+ * price would otherwise total $0 and report its whole sale as profit, which
+ * is exactly how a car added without a purchase record (a VIN import, a trade
+ * recorded after the fact) would corrupt the profit numbers. Blank reads as
+ * "unknown" to Ty and to JOVIS's collector, which skips it.
+ *
  * Column letters come from the located header, never hardcoded. A hardcoded
  * 'P' survives exactly until someone inserts a column, which has already
  * happened once on this sheet.
@@ -396,15 +402,15 @@ export function buildFormulaCells(col: IntakeColumns, row: number): FormulaCell[
   return [
     {
       column: col.totalIntoCar,
-      formula: `=SUM(${L(col.purchasePrice)},${L(col.repairCost)},${L(col.extraFees)},${L(col.sellersFee)})`,
+      formula: `=IF(${L(col.purchasePrice)}="","",SUM(${L(col.purchasePrice)},${L(col.repairCost)},${L(col.extraFees)},${L(col.sellersFee)}))`,
     },
     {
       column: col.daysInInventory,
-      formula: `=IF(${L(col.soldDate)}="","",${L(col.soldDate)}-${L(col.purchase)})`,
+      formula: `=IF(OR(${L(col.soldDate)}="",${L(col.purchase)}=""),"",${L(col.soldDate)}-${L(col.purchase)})`,
     },
     {
       column: col.profit,
-      formula: `=IF(${L(col.soldPrice)}="","",${L(col.soldPrice)}-${L(col.totalIntoCar)})`,
+      formula: `=IF(OR(${L(col.soldPrice)}="",${L(col.totalIntoCar)}=""),"",${L(col.soldPrice)}-${L(col.totalIntoCar)})`,
     },
   ];
 }
