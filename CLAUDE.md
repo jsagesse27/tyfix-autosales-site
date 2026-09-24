@@ -141,6 +141,15 @@ typed on the edit page is never overwritten by the PDF flow) and then calls
 Sold To cells, and Ty's `profit` and `days in inventory` formulas compute on
 that row with nobody typing in the sheet. Still no profit column anywhere.
 
+**Sold rows colour themselves (2026-09-24).** The sheet carries two
+conditional-format rules, set by JOVIS's `sheet_writeback.py --fix-sold`: red
+when `profit` is a negative number, else green (#b6d7a8) when Sold Price or
+Sold Date holds anything. The app writes no colour. Because the sheet decides,
+a sale typed by Ty colours the same way, and a sale cleared later loses its
+green by itself. The inventory list's status dropdown is the third sale path:
+choosing Sold opens a prompt for the sold price and writes the sheet on yes;
+"only change the status" is the old behaviour.
+
 Stock numbers come from `public.next_stock_number()` (a `security definer`
 function taking a transaction-scoped advisory lock), not from `max + 1` in the
 browser. The lock only serialises the read, so the **partial unique index on

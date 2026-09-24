@@ -4,10 +4,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
-import { Plus, Search, Eye, Pencil, Trash2, Copy, FileText } from 'lucide-react';
+import { Plus, Search, Eye, Pencil, Trash2, Copy, FileText, X } from 'lucide-react';
 import { formatPrice, formatMileage, getOptimizedImageUrl } from '@/lib/utils';
 import type { Vehicle } from '@/lib/types';
 import BillOfSaleModal from '@/components/admin/BillOfSaleModal';
+import { Money } from '@/components/admin/PurchaseFields';
 import { clearCacheByKey } from '../actions';
 
 export default function AdminInventoryPage() {
@@ -17,6 +18,11 @@ export default function AdminInventoryPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedVehicleForBill, setSelectedVehicleForBill] = useState<Vehicle | null>(null);
+  // Marking a car sold from this list, outside the bill of sale.
+  const [soldPrompt, setSoldPrompt] = useState<Vehicle | null>(null);
+  const [soldPrice, setSoldPrice] = useState(0);
+  const [markingSold, setMarkingSold] = useState(false);
+  const [sheetStatus, setSheetStatus] = useState('');
 
   const supabase = createClient();
 
@@ -53,6 +59,53 @@ export default function AdminInventoryPage() {
   const updateStatus = async (id: string, status: string) => {
     await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', id);
     await clearCacheByKey('vehicles');
+    loadVehicles();
+  };
+
+  /**
+   * Sold goes through a prompt: without it this dropdown was the one way a
+   * sale never reached Ty's sheet. The bill of sale and the edit page already
+   * write it. The select stays on the old value until a choice is made, so
+   * closing the prompt is the cancel.
+   */
+  const onStatusChange = (v: Vehicle, status: string) => {
+    if (status !== 'sold' || v.listing_status === 'sold') return updateStatus(v.id, status);
+    setSheetStatus('');
+    setSoldPrice(v.sold_price ?? 0);
+    setSoldPrompt(v);
+  };
+
+  const markSoldOnSheet = async (v: Vehicle) => {
+    setMarkingSold(true);
+    await supabase.from('vehicles').update({
+      listing_status: 'sold',
+      sold_price: soldPrice,
+      // Fill-only, like the bill of sale: a date already set is the real one.
+      sold_date: v.sold_date ?? new Date().toISOString().slice(0, 10),
+      updated_at: new Date().toISOString(),
+    }).eq('id', v.id);
+    await clearCacheByKey('vehicles');
+    const label = `${v.year} ${v.make} ${v.model}`;
+    try {
+      const res = await fetch('/api/sheet/intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vehicleIds: [v.id] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not write to the intake sheet.');
+      const up = (data.updated ?? [])[0];
+      const lines = [
+        up ? `✅ ${label} marked sold on the intake sheet, row ${up.row}.` : '',
+        ...(data.skipped ?? []).map((sk: { reason: string }) => `⚠️ ${label}: ${sk.reason}`),
+      ].filter(Boolean);
+      setSheetStatus(lines.join('\n'));
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Could not write to the intake sheet.';
+      setSheetStatus(`❌ ${label} is marked sold, but the intake sheet was not updated: ${reason}`);
+    }
+    setMarkingSold(false);
+    setSoldPrompt(null);
     loadVehicles();
   };
 
@@ -110,6 +163,13 @@ export default function AdminInventoryPage() {
         </div>
       </div>
 
+      {sheetStatus && (
+        <div className="admin-card flex items-start justify-between gap-3 text-sm whitespace-pre-line">
+          <p>{sheetStatus}</p>
+          <button onClick={() => setSheetStatus('')} className="text-gray-400 hover:text-gray-900"><X size={16} /></button>
+        </div>
+      )}
+
       {/* Vehicle List */}
       <div className="admin-card !p-0 overflow-hidden">
         {loading ? (
@@ -160,7 +220,7 @@ export default function AdminInventoryPage() {
                       <select
                         className="text-sm md:text-xs font-bold rounded-full px-2 py-1 md:px-2 md:py-1 border-0 cursor-pointer bg-transparent text-right md:text-left -mr-2 md:mr-0"
                         value={v.listing_status}
-                        onChange={(e) => updateStatus(v.id, e.target.value)}
+                        onChange={(e) => onStatusChange(v, e.target.value)}
                       >
                         <option value="active">✅ Active</option>
                         <option value="sold">🔴 Sold</option>
@@ -205,6 +265,42 @@ export default function AdminInventoryPage() {
 
       <p className="text-xs text-gray-400 text-center">{filtered.length} vehicle{filtered.length !== 1 ? 's' : ''}</p>
       
+      {soldPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold">Mark sold on the sheet too?</h2>
+                <p className="text-sm text-gray-500">
+                  {soldPrompt.year} {soldPrompt.make} {soldPrompt.model}
+                  {soldPrompt.stock_number ? ` · Stock #${soldPrompt.stock_number}` : ''}
+                </p>
+              </div>
+              <button onClick={() => setSoldPrompt(null)} disabled={markingSold} className="text-gray-400 hover:text-gray-900 p-1">
+                <X size={20} />
+              </button>
+            </div>
+            <Money label="Sold Price" value={soldPrice} onChange={setSoldPrice} hint="Goes into the sheet's Sold Price column. Profit fills in there on its own." />
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => markSoldOnSheet(soldPrompt)}
+                disabled={markingSold || soldPrice <= 0}
+                className="btn-admin justify-center"
+              >
+                {markingSold ? 'Writing to the sheet...' : 'Yes, mark it sold on the sheet'}
+              </button>
+              <button
+                onClick={() => { updateStatus(soldPrompt.id, 'sold'); setSoldPrompt(null); }}
+                disabled={markingSold}
+                className="btn-admin-outline justify-center"
+              >
+                No, only change the status here
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {selectedVehicleForBill && (
         <BillOfSaleModal
           vehicle={selectedVehicleForBill}
