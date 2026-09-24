@@ -382,18 +382,21 @@ export default function EditVehiclePage() {
         if (raw) {
           const vinItems: { vin: string; make: string; model: string; year: string }[] = JSON.parse(raw);
           sessionStorage.removeItem('vin-import-data');
-          const importRows: BatchRow[] = vinItems
-            .filter(item => item.vin && item.vin.length >= 11)
-            .map(item => ({
-              ...emptyBatchRow(),
-              vin: item.vin,
-              year: item.year || '2012',
-              make: item.make || 'Honda',
-              model: item.model || '',
-              price: '0',
-              listing_status: DEFAULT_LISTING_STATUS,
-            }));
-          if (importRows.length > 0) setBatchRows(importRows);
+          // The extractor only keeps year/make/model, so re-decode here to get
+          // the full spec the "Decode VINs" box gives. A VIN NHTSA can't decode
+          // (or a failed request) keeps what the extractor saved.
+          const imported = vinItems.filter(item => item.vin && item.vin.length >= 11);
+          const norm = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (imported.length > 0) {
+            decodeBatchVins(imported.map(item => item.vin)).then(results => {
+              const byVin = new Map(results.map(r => [norm(r.vin), r]));
+              appendDecodedVins(imported.map(item => byVin.get(norm(item.vin)) ?? {
+                vin: item.vin, year: item.year, make: item.make, model: item.model,
+                trim: '', body_type: '', transmission: '', fuel_type: '',
+                drivetrain: '', cylinders: '', doors: '', engine: '',
+              }));
+            });
+          }
         }
       } catch {
         // Ignore parse errors
