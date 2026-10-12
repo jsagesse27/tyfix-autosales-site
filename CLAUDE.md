@@ -58,6 +58,14 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   forms post to reject `consent !== true` server-side. `npm run check:consent` (`consent.selfcheck.mts`) fails if a
   phone-collecting form drops the checkbox or a route drops the guard. `/privacy` and `/terms` are
   the public legal pages carriers check at number registration (added 2026-09-16).
+- **Trade-in photos (2026-10-12).** Up to 10 per trade-in, in the **private** `trade-in-photos`
+  bucket (JPEG only, 1 MB per file, migration `20261012_01`). The browser compresses each photo to
+  JPEG, asks `/api/trade-in/photos` for upload tokens by count, and never picks a path: the server
+  chooses the folder (a UUID) and the names. `/api/trade-in` lists that folder itself and stores
+  what it finds in `extra_data.photos` (+ `photo_submission`). The admin lead popup signs them for
+  one hour; deleting a lead removes its files. No cleanup job yet, so abandoned uploads stay.
+  Rules live in `src/lib/trade-in-photos.ts`; run `npm run check:trade-in-photos` after touching
+  any of it. Trade-ins save `lead_type: 'trade-in'` and `contact_consent: true`.
 - Design reference: `design-system/tyfix-auto-sales/MASTER.md`.
 
 ## Environment variables

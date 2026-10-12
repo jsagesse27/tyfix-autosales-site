@@ -1,4 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { TRADE_IN_PHOTO_BUCKET, isSubmissionId, photoPathsFrom } from '@/lib/trade-in-photos';
 import { NextResponse } from 'next/server';
 import { isRateLimited, getClientIp, isBotHoneypot, cap } from '@/lib/rate-limiter';
 
@@ -33,6 +35,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
     }
 
+    // Photos: the browser sends only the submission id it was issued by
+    // /api/trade-in/photos. The folder is listed here and only files that are
+    // actually present get saved. A listing error never costs the lead.
+    let photos: string[] = [];
+    if (isSubmissionId(body.photoSubmissionId)) {
+      const { data } = await createAdminClient().storage
+        .from(TRADE_IN_PHOTO_BUCKET)
+        .list(body.photoSubmissionId, { limit: 100 });
+      photos = photoPathsFrom(body.photoSubmissionId, (data ?? []).map((f) => f.name));
+    }
+    const photoFields = photos.length ? { photo_submission: body.photoSubmissionId as string, photos } : {};
+
     const supabase = await createClient();
     const vehicleDesc = `${year} ${make} ${model} ${trim}`.trim();
 
@@ -66,15 +80,17 @@ export async function POST(request: Request) {
     const lastOilChange = cap(body.lastOilChange, 50);
     const accidentHistory = cap(body.accidentHistory, 200);
 
-    const message = `TRADE-IN SUBMISSION:\nVehicle: ${vehicleDesc}\nVIN: ${vin || 'Not provided'}\nMileage: ${mileage || 'N/A'}\nColor: ${exteriorColor || 'N/A'}\nOriginal Owner: ${isOriginalOwner || 'N/A'}\nOwned: ${ownershipDuration || 'N/A'}${silentDataStr}\n\nCONDITION:\nExterior Look: ${exteriorLook || 'N/A'}\nDents/Scratches: ${dentsScratches || 'N/A'}\nWindshield: ${windshield || 'N/A'}\nTires: ${tireCondition || 'N/A'}\nRust: ${rust || 'N/A'}\nInterior: ${interiorCondition || 'N/A'}\nOdors: ${odors || 'N/A'}\nWarning Lights: ${warningLights || 'N/A'}\nWorking Features: ${workingFeatures || 'N/A'}\nLast Oil Change: ${lastOilChange || 'N/A'}\nAccidents: ${accidentHistory || 'N/A'}\n\nNotes: ${notes || 'None'}`;
+    const message = `TRADE-IN SUBMISSION:\nVehicle: ${vehicleDesc}\nVIN: ${vin || 'Not provided'}\nMileage: ${mileage || 'N/A'}\nColor: ${exteriorColor || 'N/A'}\nOriginal Owner: ${isOriginalOwner || 'N/A'}\nOwned: ${ownershipDuration || 'N/A'}${silentDataStr}\n\nCONDITION:\nExterior Look: ${exteriorLook || 'N/A'}\nDents/Scratches: ${dentsScratches || 'N/A'}\nWindshield: ${windshield || 'N/A'}\nTires: ${tireCondition || 'N/A'}\nRust: ${rust || 'N/A'}\nInterior: ${interiorCondition || 'N/A'}\nOdors: ${odors || 'N/A'}\nWarning Lights: ${warningLights || 'N/A'}\nWorking Features: ${workingFeatures || 'N/A'}\nLast Oil Change: ${lastOilChange || 'N/A'}\nAccidents: ${accidentHistory || 'N/A'}\nPhotos: ${photos.length ? `${photos.length} attached (open the lead in admin)` : 'None'}\n\nNotes: ${notes || 'None'}`;
 
     const { error } = await supabase.from('leads').insert({
       name, phone, email: email || '',
       message,
       vehicle_of_interest: `Trade-In: ${vehicleDesc || 'Vehicle'}`,
-      lead_type: 'trade_in',
+      lead_type: 'trade-in',
+      // The consent guard above already rejected anything else.
+      contact_consent: true,
       status: 'new',
-      extra_data: { vin, year, make, model, trim, engine, body_type, transmission, fuel_type, drivetrain, cylinders, doors, mileage, exteriorColor, isOriginalOwner, ownershipDuration, exteriorLook, dentsScratches, windshield, tireCondition, rust, interiorCondition, odors, warningLights, workingFeatures, lastOilChange, accidentHistory, notes },
+      extra_data: { vin, year, make, model, trim, engine, body_type, transmission, fuel_type, drivetrain, cylinders, doors, mileage, exteriorColor, isOriginalOwner, ownershipDuration, exteriorLook, dentsScratches, windshield, tireCondition, rust, interiorCondition, odors, warningLights, workingFeatures, lastOilChange, accidentHistory, notes, ...photoFields },
     });
 
     if (error) {

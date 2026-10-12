@@ -1,12 +1,14 @@
 'use client';
 import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Car, ArrowRight, ArrowLeft, CheckCircle2, User, Phone, Mail, Send, Camera, AlertCircle } from 'lucide-react';
+import { Search, Car, ArrowRight, ArrowLeft, CheckCircle2, User, Phone, Mail, Send, Camera, AlertCircle, X } from 'lucide-react';
 import { decodeSingleVin } from '@/lib/vpic';
 import { MAKES } from '@/lib/constants';
 import VinScannerButton from '@/components/admin/VinScannerButton';
+import { createClient } from '@/lib/supabase/client';
+import { COMPRESSION, MAX_TRADE_IN_PHOTOS, SUGGESTED_SHOTS, TRADE_IN_PHOTO_BUCKET } from '@/lib/trade-in-photos';
 
 const EXTERIOR_LOOK = ['Excellent — like new', 'Good — minor wear', 'Fair — noticeable wear', 'Needs work'];
 const DENTS = ['None', 'Minor (1-2 small)', 'Moderate (several)', 'Significant'];
@@ -48,6 +50,18 @@ export default function TradeInCalculator() {
     interiorCondition: '', odors: '', warningLights: '', workingFeatures: '', lastOilChange: '', accidentHistory: '',
     name: '', phone: '', email: '', notes: '', company_url: '', consent: false,
   });
+
+  const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
+  const [preparing, setPreparing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [photoNote, setPhotoNote] = useState('');
+  const [failedUploads, setFailedUploads] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+
+  // Free the preview images when the form goes away.
+  useEffect(() => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.preview)), []);
 
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -100,14 +114,74 @@ export default function TradeInCalculator() {
     finally { setVinLoading(false); }
   };
 
+  // Takes a copied array: the input's FileList is live and empties when the
+  // input is reset for the next pick.
+  // Each photo is shrunk to a JPEG as it's picked, one at a time, so the
+  // upload at submit is small and the bucket's JPEG-only rule always holds.
+  const addPhotos = async (files: File[]) => {
+    if (!files.length) return;
+    setPreparing(true); setPhotoNote('');
+    const imageCompression = (await import('browser-image-compression')).default;
+    const added: { file: File; preview: string }[] = [];
+    let unreadable = 0;
+    let overLimit = false;
+    for (const file of files) {
+      if (photos.length + added.length >= MAX_TRADE_IN_PHOTOS) { overLimit = true; break; }
+      try {
+        const compressed = await imageCompression(file, COMPRESSION);
+        added.push({ file: compressed, preview: URL.createObjectURL(compressed) });
+      } catch { unreadable++; }
+    }
+    setPhotos(p => [...p, ...added]);
+    if (overLimit) setPhotoNote(`You can add up to ${MAX_TRADE_IN_PHOTOS} photos.`);
+    else if (unreadable) setPhotoNote(`${unreadable} photo${unreadable > 1 ? 's' : ''} couldn't be read. Try a JPEG or a screenshot.`);
+    setPreparing(false);
+  };
+
+  const removePhoto = (i: number) => {
+    setPhotos(p => { URL.revokeObjectURL(p[i].preview); return p.filter((_, j) => j !== i); });
+    setPhotoNote('');
+  };
+
+  // Uploads straight to storage with server-issued tokens. A photo that
+  // fails never blocks the quote; the success screen says how many.
+  const uploadPhotos = async (): Promise<string | undefined> => {
+    if (!photos.length) return undefined;
+    setUploadProgress('Uploading photos…');
+    let failed = photos.length;
+    let submissionId: string | undefined;
+    try {
+      const res = await fetch('/api/trade-in/photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ count: photos.length }) });
+      if (res.ok) {
+        const issued: { submissionId: string; uploads: { path: string; token: string }[] } = await res.json();
+        const storage = createClient().storage.from(TRADE_IN_PHOTO_BUCKET);
+        let done = 0;
+        failed = 0;
+        for (let i = 0; i < photos.length; i += 2) {
+          await Promise.all(photos.slice(i, i + 2).map(async (p, k) => {
+            const { path, token } = issued.uploads[i + k];
+            const { error } = await storage.uploadToSignedUrl(path, token, p.file, { contentType: 'image/jpeg' });
+            if (error) failed++;
+            setUploadProgress(`Uploading photo ${++done} of ${photos.length}…`);
+          }));
+        }
+        if (failed < photos.length) submissionId = issued.submissionId;
+      }
+    } catch { /* counted as failed below */ }
+    setFailedUploads(failed);
+    setUploadProgress('');
+    return submissionId;
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      const res = await fetch('/api/trade-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form }) });
+      const photoSubmissionId = await uploadPhotos();
+      const res = await fetch('/api/trade-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, photoSubmissionId }) });
       if (!res.ok) throw new Error();
       setSubmitted(true);
     } catch { alert('Failed to submit. Please call us directly.'); }
-    finally { setSubmitting(false); }
+    finally { setSubmitting(false); setUploadProgress(''); }
   };
 
   const Label = ({ children }: { children: React.ReactNode }) => <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">{children}</label>;
@@ -131,6 +205,9 @@ export default function TradeInCalculator() {
                 <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6"><CheckCircle2 size={40} /></div>
                 <h3 className="text-2xl font-black text-slate-900 mb-2">Submission Received!</h3>
                 <p className="text-slate-500">We'll review your vehicle info and get back to you within <strong>24 hours</strong> with a cash offer.</p>
+                {failedUploads > 0 && (
+                  <p className="text-slate-500 text-sm mt-3">{failedUploads} photo{failedUploads > 1 ? 's' : ''} didn&apos;t upload. You can text {failedUploads > 1 ? 'them' : 'it'} to us and we&apos;ll add {failedUploads > 1 ? 'them' : 'it'} to your quote.</p>
+                )}
               </motion.div>
             ) : step === 1 ? (
               <motion.div key="s1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
@@ -289,18 +366,35 @@ export default function TradeInCalculator() {
               <motion.div key="s5" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
                 <h3 className="text-lg font-black text-slate-900">Photos</h3>
                 <p className="text-slate-500 text-sm">Clear photos help us give you a more accurate quote. This step is optional but highly recommended.</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {['Front', 'Rear', 'Driver Side', 'Passenger Side', 'Dashboard', 'Any Damage'].map(label => (
-                    <div key={label} className="aspect-square rounded-xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center text-center p-3 hover:border-primary/50 transition-colors cursor-pointer group">
-                      <Camera size={24} className="text-slate-300 group-hover:text-primary transition-colors mb-2" />
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</span>
-                    </div>
-                  ))}
+                <div>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Good shots to include</p>
+                  <div className="flex flex-wrap gap-2">
+                    {SUGGESTED_SHOTS.map(label => (
+                      <span key={label} className="px-3 py-1 rounded-full bg-slate-100 text-[11px] font-bold text-slate-500">{label}</span>
+                    ))}
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-400 italic">Photo upload coming soon — for now, you can text photos directly to us after submitting.</p>
+                {photos.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                    {photos.map((p, i) => (
+                      <div key={p.preview} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
+                        <img src={p.preview} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+                        <button type="button" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`} className="absolute top-1 right-1 w-7 h-7 rounded-full bg-slate-900/70 text-white flex items-center justify-center cursor-pointer">
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={e => { addPhotos(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+                <button type="button" onClick={() => fileInput.current?.click()} disabled={preparing || photos.length >= MAX_TRADE_IN_PHOTOS} className="btn-outline w-full h-14 disabled:opacity-50">
+                  <Camera size={18} /> {preparing ? 'Preparing photos…' : photos.length ? `Add more photos (${photos.length} of ${MAX_TRADE_IN_PHOTOS})` : 'Add photos'}
+                </button>
+                {photoNote && <p className="text-[11px] text-slate-400 italic">{photoNote}</p>}
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={next} className="btn-primary flex-[2] h-14">Continue <ArrowRight size={18} /></button>
+                  <button onClick={next} disabled={preparing} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
                 </div>
               </motion.div>
             ) : (
@@ -318,7 +412,7 @@ export default function TradeInCalculator() {
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
                   <button onClick={handleSubmit} disabled={submitting || !form.name || !form.phone || !form.consent} className="btn-primary flex-[2] h-14 disabled:opacity-50">
-                    {submitting ? 'Submitting...' : 'Get My Quote'} <Send size={18} />
+                    {uploadProgress || (submitting ? 'Submitting...' : 'Get My Quote')} <Send size={18} />
                   </button>
                 </div>
               </motion.div>

@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Search, Trash2 } from 'lucide-react';
+import { Search, Trash2, Camera } from 'lucide-react';
 import { timeAgo } from '@/lib/utils';
 import type { Lead } from '@/lib/types';
+import { SIGNED_VIEW_SECONDS, TRADE_IN_PHOTO_BUCKET, leadPhotoPaths } from '@/lib/trade-in-photos';
 
 export default function AdminLeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -14,7 +15,35 @@ export default function AdminLeadsPage() {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleting, setDeleting] = useState(false);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(false);
   const supabase = createClient();
+
+  // Trade-in photos sit in a private bucket: sign them when a lead opens.
+  // Paths that fail to sign are left out rather than blanking the grid.
+  useEffect(() => {
+    const paths = leadPhotoPaths(selectedLead?.extra_data);
+    setPhotoUrls([]);
+    if (!paths.length) return;
+    let cancelled = false;
+    setPhotosLoading(true);
+    supabase.storage.from(TRADE_IN_PHOTO_BUCKET).createSignedUrls(paths, SIGNED_VIEW_SECONDS).then(({ data }) => {
+      if (cancelled) return;
+      setPhotoUrls((data ?? []).filter(e => !e.error && e.signedUrl).map(e => e.signedUrl));
+      setPhotosLoading(false);
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLead]);
+
+  // Photo files go in the same click as the lead. A storage error never
+  // blocks the row delete; it's logged so a leftover folder is visible.
+  const removeLeadPhotos = async (gone: Lead[]) => {
+    const paths = gone.flatMap(l => leadPhotoPaths(l.extra_data));
+    if (!paths.length) return;
+    const { error } = await supabase.storage.from(TRADE_IN_PHOTO_BUCKET).remove(paths);
+    if (error) console.error('Trade-in photo removal failed:', error.message);
+  };
 
   const loadLeads = async () => {
     setLoading(true);
@@ -42,6 +71,7 @@ export default function AdminLeadsPage() {
 
   const deleteSingleLead = async (id: string) => {
     if (!confirm('Delete this lead? This cannot be undone.')) return;
+    await removeLeadPhotos(leads.filter(l => l.id === id));
     await supabase.from('leads').delete().eq('id', id);
     setLeads(prev => prev.filter(l => l.id !== id));
     setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n; });
@@ -52,6 +82,7 @@ export default function AdminLeadsPage() {
     if (!confirm(`Delete ${selectedIds.size} lead${selectedIds.size > 1 ? 's' : ''}? This cannot be undone.`)) return;
     setDeleting(true);
     const ids = Array.from(selectedIds);
+    await removeLeadPhotos(leads.filter(l => selectedIds.has(l.id)));
     await supabase.from('leads').delete().in('id', ids);
     setLeads(prev => prev.filter(l => !selectedIds.has(l.id)));
     setSelectedIds(new Set());
@@ -158,6 +189,11 @@ export default function AdminLeadsPage() {
                       }`}>
                         {lead.lead_type}
                       </span>
+                      {leadPhotoPaths(lead.extra_data).length > 0 && (
+                        <span className="ml-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-700" title="Photos attached">
+                          <Camera size={12} /> {leadPhotoPaths(lead.extra_data).length}
+                        </span>
+                      )}
                     </td>
                     <td className="p-4 font-black text-slate-900 group-hover:text-primary transition-colors">{lead.name}</td>
                     <td className="p-4">
@@ -286,6 +322,31 @@ export default function AdminLeadsPage() {
                 <p className="text-slate-600 whitespace-pre-wrap leading-relaxed">{selectedLead.message}</p>
               </div>
 
+              {leadPhotoPaths(selectedLead.extra_data).length > 0 && (
+                <div className="mb-8">
+                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Photos ({leadPhotoPaths(selectedLead.extra_data).length})</h4>
+                  {photosLoading ? (
+                    <p className="text-sm text-slate-400">Loading photos…</p>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-3 gap-2">
+                        {photoUrls.map((url, i) => (
+                          <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL with a token query string */}
+                            <img src={url} alt={`Trade-in photo ${i + 1}`} className="aspect-square w-full object-cover rounded-xl border border-slate-100 hover:opacity-90 transition-opacity" />
+                          </a>
+                        ))}
+                      </div>
+                      {photoUrls.length < leadPhotoPaths(selectedLead.extra_data).length && (
+                        <p className="text-xs text-slate-400 mt-2">
+                          {leadPhotoPaths(selectedLead.extra_data).length - photoUrls.length} photo(s) couldn&apos;t be loaded.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
               {selectedLead.timeline && (
                 <div className="mb-8 p-6 rounded-3xl bg-red-50 border border-red-100">
                   <h4 className="text-[10px] font-black text-red-400 uppercase tracking-widest mb-1">Buy Timeline</h4>
@@ -297,7 +358,7 @@ export default function AdminLeadsPage() {
                 <div>
                   <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Detailed Submission Info</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {Object.entries(selectedLead.extra_data).map(([key, value]: [string, any]) => (
+                    {Object.entries(selectedLead.extra_data).filter(([key]) => key !== 'photos' && key !== 'photo_submission').map(([key, value]: [string, any]) => (
                       <div key={key} className="p-3 bg-white border border-slate-100 rounded-xl">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block leading-none mb-1">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
                         <span className="text-sm font-black text-slate-900 uppercase tracking-tight">{String(value)}</span>
