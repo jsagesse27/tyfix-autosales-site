@@ -61,7 +61,9 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
 - **Trade-in form (2026-10-13).** Built to find motivated sellers. It asks for motivation (asking
   price, reason, timeline, other offers) and buyability (title, title status, keys, runs, warning
   lights, major problems). Warning lights, major problems and reasons are multi-select; "None"
-  stands alone, and "Other" needs its text box filled. Each step change scrolls back to the top of
+  stands alone, and "Other" needs its text box filled. Step 2 also asks whether the car is stock or modified; anything but
+  stock needs a description. Photos are required (at least one, both outside and inside asked for,
+  enforced in the form only, so a storage listing error never costs a lead). Each step change scrolls back to the top of
   the form, because steps differ in height and Continue otherwise left sellers below it. The VIN is encouraged, not required (2026-10-15, for fewer drop-offs): a
   seller can skip it and type year, make and model, with a note that a VIN gets a more accurate
   offer. A VIN that is given must be 17 characters with no I, O or Q. After a decode the seller
@@ -76,7 +78,8 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   JPEG, asks `/api/trade-in/photos` for upload tokens by count, and never picks a path: the server
   chooses the folder (a UUID) and the names. `/api/trade-in` lists that folder itself and stores
   what it finds in `extra_data.photos` (+ `photo_submission`). A failed upload stops the submit and
-  offers a retry (same tokens first, a fresh set if that fails too) or sending without them. The
+  offers a retry (same tokens first, a fresh set if that fails too), or sending with the ones that
+  uploaded when at least one did. The
   admin lead popup signs them for one hour; deleting a lead removes its files. No cleanup job yet,
   so abandoned uploads stay. Rules live in `src/lib/trade-in-photos.ts` and `src/lib/trade-in.ts`;
   run `npm run check:trade-in` after touching either. Trade-ins save `lead_type: 'trade-in'` and

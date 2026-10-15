@@ -58,7 +58,7 @@ assert.ok(route.includes('contact_consent: true'), 'api/trade-in must save conta
 const valid = (): Record<string, unknown> => ({
   vin: '1HGCM82633A004352', year: '2003', make: 'Honda', model: 'Accord', mileage: '120,000',
   title: TITLE_LOAN, loanPayoff: '1,500', titleStatus: 'Clean', keys: 'Yes', runs: 'Runs and drives',
-  warningLights: ['None'], majorProblems: ['None'], reasonForSelling: ['Need cash fast'],
+  warningLights: ['None'], majorProblems: ['None'], modifications: 'All stock (factory)', modificationDetails: 'ignored', reasonForSelling: ['Need cash fast'],
   sellTimeline: 'This week', otherOffers: 'Yes', otherOfferFrom: 'CarMax', otherOfferAmount: '2200',
   askingPrice: '$3,000',
 });
@@ -91,6 +91,12 @@ rejects({ majorProblems: ['None', 'Engine'] }, 'Pick the problems, or None.');
 rejects({ majorProblems: ['Spaceship'] }, 'Pick the problems, or None.');
 rejects({ reasonForSelling: ['Other'], reasonDetail: '' }, "Tell us the reason you're selling.");
 rejects({ reasonForSelling: [] }, 'Please answer every question.');
+rejects({ modifications: undefined }, 'Please answer every question.');
+rejects({ modifications: 'Rocket boosters' }, 'Please answer every question.');
+rejects({ modifications: 'A few modifications', modificationDetails: '' }, "Tell us what's been modified.");
+assert.equal(ok(valid()).modificationDetails, '', 'a stock car keeps no modification text');
+const modded = ok({ ...valid(), modifications: 'A few modifications', modificationDetails: 'Aftermarket exhaust' });
+assert.ok(tradeInMessage(modded, 0).includes('Modifications: A few modifications (Aftermarket exhaust)'));
 rejects({ reasonForSelling: 'Need cash fast' }, 'Please answer every question.');
 rejects({ warningLights: [] }, 'Pick the warning lights, or None.');
 rejects({ warningLights: ['None', 'ABS'] }, 'Pick the warning lights, or None.');

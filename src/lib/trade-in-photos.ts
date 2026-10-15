@@ -15,8 +15,9 @@ export const MAX_TRADE_IN_PHOTOS = 10;
 /** How long a thumbnail link in the admin lead popup works. */
 export const SIGNED_VIEW_SECONDS = 60 * 60;
 
-/** Shown on the form as shots worth taking, not as required slots. */
-export const SUGGESTED_SHOTS = ['Front', 'Rear', 'Driver Side', 'Passenger Side', 'Dashboard', 'Any Damage'];
+/** Shown on the form as shots to take. At least one photo is required; these are guidance, not slots. */
+export const EXTERIOR_SHOTS = ['Front', 'Rear', 'Driver side', 'Passenger side', 'Any damage'];
+export const INTERIOR_SHOTS = ['Dashboard with mileage', 'Front seats', 'Back seats'];
 
 /**
  * Every photo leaves the browser as a JPEG under ~0.5 MB. The bucket rejects

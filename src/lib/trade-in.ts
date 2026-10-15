@@ -19,6 +19,8 @@ export const WARNING_NONE = 'None';
 export const WARNING_OTHER = 'Other';
 export const PROBLEM_OPTIONS = ['Engine', 'Transmission', 'Frame damage', 'Flood damage', 'None'] as const;
 export const PROBLEM_NONE = 'None';
+export const MOD_OPTIONS = ['All stock (factory)', 'A few modifications', 'Heavily modified'] as const;
+export const MOD_STOCK = MOD_OPTIONS[0];
 export const REASON_OPTIONS = ['Need cash fast', "Repairs I can't afford", 'Behind on payments', 'Moving', 'Bought another car', "Just seeing what it's worth", 'Other'] as const;
 export const REASON_OTHER = 'Other';
 export const TIMELINE_OPTIONS = ['Today', 'This week', 'This month', 'No rush'] as const;
@@ -57,7 +59,7 @@ export type TradeInData = {
   engine: string; body_type: string; transmission: string; fuel_type: string; drivetrain: string; cylinders: string; doors: string;
   title: string; loanPayoff: number | null; titleStatus: string; keys: string; runs: string;
   warningLights: string; warningLightsOther: string;
-  majorProblems: string; carNotes: string;
+  majorProblems: string; modifications: string; modificationDetails: string; carNotes: string;
   reasonForSelling: string; reasonDetail: string; sellTimeline: string;
   otherOffers: string; otherOfferFrom: string; otherOfferAmount: number | null; askingPrice: number;
 };
@@ -116,6 +118,11 @@ export function validateTradeIn(body: Record<string, unknown>): { ok: true; data
   const problems = pickMany(body.majorProblems, PROBLEM_OPTIONS, PROBLEM_NONE);
   if (!problems) return fail('Pick the problems, or None.');
 
+  const modifications = oneOf(body.modifications, MOD_OPTIONS);
+  if (!modifications) return fail('Please answer every question.');
+  const modificationDetails = modifications === MOD_STOCK ? '' : text(body.modificationDetails, 500);
+  if (modifications !== MOD_STOCK && !modificationDetails) return fail("Tell us what's been modified.");
+
   const reasons = pickMany(body.reasonForSelling, REASON_OPTIONS);
   if (!reasons) return fail('Please answer every question.');
   const reasonDetail = text(body.reasonDetail, 1000);
@@ -142,7 +149,7 @@ export function validateTradeIn(body: Record<string, unknown>): { ok: true; data
       fuel_type: text(body.fuel_type, 50), drivetrain: text(body.drivetrain, 50), cylinders: text(body.cylinders, 10), doors: text(body.doors, 5),
       title, loanPayoff, titleStatus, keys, runs,
       warningLights: lights.join(', '), warningLightsOther,
-      majorProblems: problems.join(', '), carNotes: text(body.carNotes, 2000),
+      majorProblems: problems.join(', '), modifications, modificationDetails, carNotes: text(body.carNotes, 2000),
       reasonForSelling: reasons.join(', '), reasonDetail, sellTimeline, otherOffers, otherOfferFrom, otherOfferAmount, askingPrice,
     },
   };
@@ -174,6 +181,7 @@ export function tradeInMessage(d: TradeInData, photoCount: number): string {
     `Runs: ${d.runs}`,
     `Warning lights: ${d.warningLights}${d.warningLightsOther ? ` (other: ${d.warningLightsOther})` : ''}`,
     `Major problems: ${d.majorProblems}`,
+    `Modifications: ${d.modifications}${d.modificationDetails ? ` (${d.modificationDetails})` : ''}`,
     `Photos: ${photoCount ? `${photoCount} attached (open the lead in admin)` : 'None'}`,
     '',
     'ABOUT THE CAR:',

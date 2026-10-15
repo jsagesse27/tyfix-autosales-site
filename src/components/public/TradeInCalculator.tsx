@@ -8,9 +8,9 @@ import { decodeSingleVin } from '@/lib/vpic';
 import { MAKES } from '@/lib/constants';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import { createClient } from '@/lib/supabase/client';
-import { COMPRESSION, MAX_TRADE_IN_PHOTOS, SUGGESTED_SHOTS, TRADE_IN_PHOTO_BUCKET } from '@/lib/trade-in-photos';
+import { COMPRESSION, EXTERIOR_SHOTS, INTERIOR_SHOTS, MAX_TRADE_IN_PHOTOS, TRADE_IN_PHOTO_BUCKET } from '@/lib/trade-in-photos';
 import {
-  KEYS_OPTIONS, MAX_PRICE, OFFERS_OPTIONS, PROBLEM_NONE, PROBLEM_OPTIONS, REASON_OPTIONS, REASON_OTHER,
+  KEYS_OPTIONS, MAX_PRICE, MOD_OPTIONS, MOD_STOCK, OFFERS_OPTIONS, PROBLEM_NONE, PROBLEM_OPTIONS, REASON_OPTIONS, REASON_OTHER,
   RUNS_OPTIONS, TIMELINE_OPTIONS, TITLE_LOAN, TITLE_OPTIONS, TITLE_STATUS_OPTIONS, VIN_CHECK, VIN_RE,
   WARNING_NONE, WARNING_OPTIONS, WARNING_OTHER, cleanVin, parseDollars,
 } from '@/lib/trade-in';
@@ -77,7 +77,7 @@ export default function TradeInCalculator() {
     vin: '', year: '', make: '', model: '', trim: '', engine: '', mileage: '',
     body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
     title: '', loanPayoff: '', titleStatus: '', keys: '', runs: '', warningLights: [] as string[], warningLightsOther: '',
-    majorProblems: [] as string[], carNotes: '',
+    majorProblems: [] as string[], modifications: '', modificationDetails: '', carNotes: '',
     reasonForSelling: [] as string[], reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
     askingPrice: '',
     name: '', phone: '', email: '', company_url: '', consent: false,
@@ -317,6 +317,7 @@ export default function TradeInCalculator() {
   const failedPhotos = photos.filter(p => p.status === 'failed');
   const asking = parseDollars(form.askingPrice);
   const step2Done = form.title && form.titleStatus && form.keys && form.runs && form.majorProblems.length > 0
+    && form.modifications && (form.modifications === MOD_STOCK || form.modificationDetails.trim())
     && form.warningLights.length > 0 && (!form.warningLights.includes(WARNING_OTHER) || form.warningLightsOther.trim());
   const step3Done = form.reasonForSelling.length > 0 && form.sellTimeline && form.otherOffers && (!form.reasonForSelling.includes(REASON_OTHER) || form.reasonDetail.trim());
 
@@ -460,6 +461,10 @@ export default function TradeInCalculator() {
                   <div><Label>Which other light?</Label><input placeholder="e.g. Transmission light" maxLength={100} className="input-field h-14" value={form.warningLightsOther} onChange={e => u('warningLightsOther', e.target.value)} /></div>
                 )}
                 <div><Label>Any major problems? Pick all that apply.</Label><MultiOptionGrid options={PROBLEM_OPTIONS} value={form.majorProblems} onChange={toggle('majorProblems', PROBLEM_NONE)} /></div>
+                <div><Label>Is the car stock, or has it been modified?</Label><OptionGrid options={MOD_OPTIONS} value={form.modifications} onChange={v => u('modifications', v)} /></div>
+                {form.modifications && form.modifications !== MOD_STOCK && (
+                  <div><Label>What&apos;s been modified?</Label><textarea rows={2} maxLength={500} placeholder="e.g. aftermarket wheels, lowered, exhaust, tune" className="input-field resize-none p-4" value={form.modificationDetails} onChange={e => u('modificationDetails', e.target.value)} /></div>
+                )}
                 <div><Label>Anything else we should know about the car? (optional)</Label><textarea rows={3} maxLength={2000} className="input-field resize-none p-4" value={form.carNotes} onChange={e => u('carNotes', e.target.value)} /></div>
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
@@ -503,15 +508,17 @@ export default function TradeInCalculator() {
             ) : step === 5 ? (
               <motion.div key="s5" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
                 <h3 className="text-lg font-black text-slate-900">Photos</h3>
-                <p className="text-slate-500 text-sm">Clear photos help us give you a more accurate quote. This step is optional but highly recommended.</p>
-                <div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Good shots to include</p>
-                  <div className="flex flex-wrap gap-2">
-                    {SUGGESTED_SHOTS.map(label => (
-                      <span key={label} className="px-3 py-1 rounded-full bg-slate-100 text-[11px] font-bold text-slate-500">{label}</span>
-                    ))}
+                <p className="text-slate-500 text-sm">We need photos to make an offer. Include <strong>both the outside and the inside</strong>; if either is missing, expect a lower offer.</p>
+                {[['Outside', EXTERIOR_SHOTS], ['Inside', INTERIOR_SHOTS]].map(([title, shots]) => (
+                  <div key={title as string}>
+                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">{title as string}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(shots as string[]).map(label => (
+                        <span key={label} className="px-3 py-1 rounded-full bg-slate-100 text-[11px] font-bold text-slate-500">{label}</span>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                ))}
                 {photos.length > 0 && (
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                     {photos.map((p, i) => (
@@ -530,9 +537,12 @@ export default function TradeInCalculator() {
                   <Camera size={18} /> {preparing ? 'Preparing photos…' : photos.length ? `Add more photos (${photos.length} of ${MAX_TRADE_IN_PHOTOS})` : 'Add photos'}
                 </button>
                 {photoNote && <p className="text-[11px] text-slate-400 italic">{photoNote}</p>}
+                {!photos.length && (
+                  <p className="text-sm text-slate-500 rounded-xl bg-slate-50 border border-slate-200 p-4">At the car now? Tap <strong>Add photos</strong> and use your camera. If not, come back and finish this once you have photos.</p>
+                )}
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={next} disabled={preparing} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
+                  <button onClick={next} disabled={preparing || !photos.length} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
                 </div>
               </motion.div>
             ) : (
@@ -557,7 +567,9 @@ export default function TradeInCalculator() {
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <button onClick={retryPhotos} className="btn-primary flex-1 h-12"><RotateCcw size={16} /> Retry failed photos</button>
-                      <button onClick={sendWithout} className="btn-outline flex-1 h-12">Send without them</button>
+                      {failedPhotos.length < photos.length && (
+                        <button onClick={sendWithout} className="btn-outline flex-1 h-12">Send with the ones that uploaded</button>
+                      )}
                     </div>
                   </div>
                 )}
