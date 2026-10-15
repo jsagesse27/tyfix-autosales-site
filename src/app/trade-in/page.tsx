@@ -11,7 +11,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Sell Us Your Car for Cash in Brooklyn — TyFix Auto Sales',
   description:
-    'Get a fast, fair cash offer for your vehicle at TyFix Auto Sales in Brooklyn, NY. No lowball quotes, no hassle. Tell us about your car and get a real offer.',
+    "Sell your car for cash at TyFix Auto Sales in Brooklyn, NY. Tell us about your car and what you want for it, and we'll get back to you within 24 hours.",
   openGraph: {
     title: 'Sell Us Your Car for Cash — TyFix Auto Sales',
     description: 'Fast, fair cash offers for your vehicle in Brooklyn.',
@@ -40,7 +40,7 @@ export default async function TradeInPage() {
           <div className="text-center mb-12">
             <span className="inline-block bg-primary/10 text-primary text-sm font-bold px-4 py-1 rounded-full mb-4 uppercase tracking-[0.15em]">TyFix Buy Back Program</span>
             <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-4">Sell Us Your Car for Cash in Brooklyn</h1>
-            <p className="text-slate-500 max-w-xl mx-auto text-lg">Get a fast, fair, and transparent cash offer for your vehicle — no stress, no lowball quotes.</p>
+            <p className="text-slate-500 max-w-xl mx-auto text-lg">Tell us about your car and what you want for it. We buy at wholesale and pay cash, usually the same day you accept.</p>
           </div>
         </div>
         <TradeInCalculator />

@@ -3,30 +3,25 @@ import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Car, ArrowRight, ArrowLeft, CheckCircle2, User, Phone, Mail, Send, Camera, AlertCircle, X } from 'lucide-react';
+import { Search, Car, ArrowRight, ArrowLeft, CheckCircle2, User, Phone, Mail, Send, Camera, AlertCircle, X, RotateCcw } from 'lucide-react';
 import { decodeSingleVin } from '@/lib/vpic';
 import { MAKES } from '@/lib/constants';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import { createClient } from '@/lib/supabase/client';
 import { COMPRESSION, MAX_TRADE_IN_PHOTOS, SUGGESTED_SHOTS, TRADE_IN_PHOTO_BUCKET } from '@/lib/trade-in-photos';
+import {
+  KEYS_OPTIONS, MAX_PRICE, OFFERS_OPTIONS, PROBLEM_NONE, PROBLEM_OPTIONS, REASON_OPTIONS, REASON_OTHER,
+  RUNS_OPTIONS, TIMELINE_OPTIONS, TITLE_LOAN, TITLE_OPTIONS, TITLE_STATUS_OPTIONS, VIN_CHECK, VIN_RE,
+  WARNING_OPTIONS, cleanVin, parseDollars,
+} from '@/lib/trade-in';
 
-const EXTERIOR_LOOK = ['Excellent — like new', 'Good — minor wear', 'Fair — noticeable wear', 'Needs work'];
-const DENTS = ['None', 'Minor (1-2 small)', 'Moderate (several)', 'Significant'];
-const WINDSHIELD = ['Perfect', 'Small chip(s)', 'Crack(s)'];
-const TIRES = ['Great shape', 'Getting worn', 'Need replacing soon'];
-const RUST = ['None', 'Surface rust only', 'Structural rust'];
-const INTERIOR = ['Like new', 'Normal wear', 'Some stains or tears', 'Needs attention'];
-const ODORS = ['None', 'Mild', 'Noticeable (smoke, pets, etc.)'];
-const WARNINGS = ['None — all clear', 'Check Engine light', 'Multiple lights on', 'Not sure'];
-const FEATURES = ['All working perfectly', '1-2 things need fixing', 'Several issues'];
-const OIL_CHANGE = ['Within 3 months', '3-6 months ago', 'Over 6 months ago', 'Not sure'];
-const ACCIDENTS = ['Never — clean history', 'Minor fender bender', 'Moderate accident', 'Major accident'];
+const optionClass = (on: boolean) => `text-left px-4 py-3 rounded-xl border text-sm transition-all cursor-pointer ${on ? 'border-primary bg-primary/5 text-primary font-bold' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`;
 
-function OptionGrid({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
+function OptionGrid({ options, value, onChange }: { options: readonly string[]; value: string; onChange: (v: string) => void }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       {options.map(opt => (
-        <button key={opt} type="button" onClick={() => onChange(opt)} className={`text-left px-4 py-3 rounded-xl border text-sm transition-all cursor-pointer ${value === opt ? 'border-primary bg-primary/5 text-primary font-bold' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>
+        <button key={opt} type="button" onClick={() => onChange(opt)} className={optionClass(value === opt)}>
           {opt}
         </button>
       ))}
@@ -34,31 +29,72 @@ function OptionGrid({ options, value, onChange }: { options: string[]; value: st
   );
 }
 
+function MultiOptionGrid({ options, value, onChange }: { options: readonly string[]; value: string[]; onChange: (v: string) => void }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {options.map(opt => (
+        <button key={opt} type="button" aria-pressed={value.includes(opt)} onClick={() => onChange(opt)} className={optionClass(value.includes(opt))}>
+          {opt}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Label({ children }: { children: React.ReactNode }) {
+  return <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">{children}</label>;
+}
+
+function Money({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <div className="relative">
+      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+      <input inputMode="numeric" placeholder={placeholder} className="input-field pl-9 h-14" value={value} onChange={e => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+/** Keeps a decoded value selectable when it isn't in the list (an older year, a model vPIC lists differently). */
+const withCurrent = (list: string[], value: string) => (value && !list.includes(value) ? [value, ...list] : list);
+
+const YEARS = Array.from({ length: 30 }, (_, i) => String(2026 - i));
+
+type PhotoStatus = 'waiting' | 'uploaded' | 'failed';
+type Issued = { submissionId: string; uploads: { path: string; token: string }[] };
+
 export default function TradeInCalculator() {
   const [step, setStep] = useState(1);
-  const [vinMode, setVinMode] = useState(true);
   const [vinInput, setVinInput] = useState('');
   const [vinLoading, setVinLoading] = useState(false);
   const [vinError, setVinError] = useState('');
+  const [vinFailed, setVinFailed] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [decoded, setDecoded] = useState<{ year: string; make: string; model: string; trim: string } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [form, setForm] = useState({
-    vin: '', year: '', make: '', model: '', trim: '', engine: '', mileage: '', exteriorColor: '',
+    vin: '', year: '', make: '', model: '', trim: '', engine: '', mileage: '',
     body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
-    isOriginalOwner: '', ownershipDuration: '',
-    exteriorLook: '', dentsScratches: '', windshield: '', tireCondition: '', rust: '',
-    interiorCondition: '', odors: '', warningLights: '', workingFeatures: '', lastOilChange: '', accidentHistory: '',
-    name: '', phone: '', email: '', notes: '', company_url: '', consent: false,
+    title: '', loanPayoff: '', titleStatus: '', keys: '', runs: '', warningLights: '',
+    majorProblems: [] as string[], carNotes: '',
+    reasonForSelling: '', reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
+    askingPrice: '',
+    name: '', phone: '', email: '', company_url: '', consent: false,
   });
 
-  const [photos, setPhotos] = useState<{ file: File; preview: string }[]>([]);
+  const [photos, setPhotos] = useState<{ file: File; preview: string; status: PhotoStatus }[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [photoNote, setPhotoNote] = useState('');
   const [failedUploads, setFailedUploads] = useState(0);
+  const [retryNeeded, setRetryNeeded] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const photosRef = useRef(photos);
   photosRef.current = photos;
+  // Upload tokens for the current photo set, and how many retries it has had.
+  const issuedRef = useRef<Issued | null>(null);
+  const retriesRef = useRef(0);
 
   // Free the preview images when the form goes away.
   useEffect(() => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.preview)), []);
@@ -66,13 +102,13 @@ export default function TradeInCalculator() {
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
 
-  const u = useCallback((k: string, v: string | boolean) => setForm(p => ({ ...p, [k]: v })), []);
+  const u = useCallback((k: string, v: string | boolean | string[]) => setForm(p => ({ ...p, [k]: v })), []);
   const totalSteps = 6;
   const next = () => setStep(s => Math.min(s + 1, totalSteps));
   const prev = () => setStep(s => Math.max(s - 1, 1));
 
   useEffect(() => {
-    if (!vinMode && form.year && form.make) {
+    if (detailsOpen && form.year && form.make) {
       const fetchModels = async () => {
         setModelsLoading(true);
         try {
@@ -90,29 +126,61 @@ export default function TradeInCalculator() {
           setModelsLoading(false);
         }
       };
-      
+
       const debounce = setTimeout(fetchModels, 300);
       return () => clearTimeout(debounce);
     }
-  }, [vinMode, form.year, form.make]);
+  }, [detailsOpen, form.year, form.make]);
 
-  const decodeVin = async () => {
-    if (vinInput.length < 11) { setVinError('Please enter a valid VIN (at least 11 characters)'); return; }
-    setVinLoading(true); setVinError('');
+  // Button and scanner both land here. A failed lookup never blocks the
+  // lead: the seller can type the details, and the VIN stays required.
+  const lookupVin = async (raw: string) => {
+    const vin = cleanVin(raw);
+    setVinInput(vin);
+    if (!VIN_RE.test(vin)) { setVinError('VINs are 17 letters and numbers (no I, O or Q).'); return; }
+    setVinLoading(true); setVinError(''); setVinFailed(false);
     try {
-      const result = await decodeSingleVin(vinInput);
-      if (!result.error) {
-        setForm(p => ({ 
-          ...p, vin: vinInput, year: result.year, make: result.make, model: result.model, 
-          trim: result.trim, engine: result.engine, body_type: result.body_type, 
-          transmission: result.transmission, fuel_type: result.fuel_type, 
-          drivetrain: result.drivetrain, cylinders: result.cylinders, doors: result.doors 
-        }));
-        next();
-      } else { setVinError('Could not decode this VIN. Please check and try again, or enter info manually.'); }
-    } catch { setVinError('Network error. Please try again or enter info manually.'); }
-    finally { setVinLoading(false); }
+      const r = await decodeSingleVin(vin);
+      if (r.error) throw new Error(r.error);
+      setForm(p => ({
+        ...p, vin, year: r.year, make: r.make, model: r.model, trim: r.trim, engine: r.engine,
+        body_type: r.body_type, transmission: r.transmission, fuel_type: r.fuel_type,
+        drivetrain: r.drivetrain, cylinders: r.cylinders, doors: r.doors,
+      }));
+      setDecoded({ year: r.year, make: r.make, model: r.model, trim: r.trim });
+      setDetailsOpen(true);
+    } catch {
+      setVinError("We couldn't look up this VIN. Check it, or enter your car's details below.");
+      setVinFailed(true);
+    } finally { setVinLoading(false); }
   };
+
+  const typeDetails = () => {
+    setDecoded(null);
+    setForm(p => ({
+      ...p, vin: cleanVin(vinInput), year: '', make: '', model: '', trim: '', engine: '',
+      body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
+    }));
+    setVinError('');
+    setDetailsOpen(true);
+  };
+
+  const changeVin = () => { setDetailsOpen(false); setDecoded(null); setVinFailed(false); setVinError(''); };
+
+  const vinCheck = () => {
+    if (!decoded) return VIN_CHECK.typed;
+    return (['year', 'make', 'model', 'trim'] as const).some(k => form[k] !== decoded[k]) ? VIN_CHECK.edited : VIN_CHECK.confirmed;
+  };
+
+  // "None" stands alone: picking it clears the rest, picking a problem clears it.
+  const toggleProblem = (opt: string) => {
+    const cur = form.majorProblems;
+    if (opt === PROBLEM_NONE) u('majorProblems', [PROBLEM_NONE]);
+    else u('majorProblems', cur.includes(opt) ? cur.filter(p => p !== opt) : [...cur.filter(p => p !== PROBLEM_NONE), opt]);
+  };
+
+  // Changing the photo set throws away the tokens issued for the old one.
+  const resetUploads = () => { issuedRef.current = null; retriesRef.current = 0; setRetryNeeded(false); };
 
   // Takes a copied array: the input's FileList is live and empties when the
   // input is reset for the next pick.
@@ -120,78 +188,128 @@ export default function TradeInCalculator() {
   // upload at submit is small and the bucket's JPEG-only rule always holds.
   const addPhotos = async (files: File[]) => {
     if (!files.length) return;
-    setPreparing(true); setPhotoNote('');
+    setPreparing(true); setPhotoNote(''); resetUploads();
     const imageCompression = (await import('browser-image-compression')).default;
-    const added: { file: File; preview: string }[] = [];
+    const added: { file: File; preview: string; status: PhotoStatus }[] = [];
     let unreadable = 0;
     let overLimit = false;
     for (const file of files) {
       if (photos.length + added.length >= MAX_TRADE_IN_PHOTOS) { overLimit = true; break; }
       try {
         const compressed = await imageCompression(file, COMPRESSION);
-        added.push({ file: compressed, preview: URL.createObjectURL(compressed) });
+        added.push({ file: compressed, preview: URL.createObjectURL(compressed), status: 'waiting' });
       } catch { unreadable++; }
     }
-    setPhotos(p => [...p, ...added]);
+    setPhotos(p => [...p.map(x => ({ ...x, status: 'waiting' as const })), ...added]);
     if (overLimit) setPhotoNote(`You can add up to ${MAX_TRADE_IN_PHOTOS} photos.`);
     else if (unreadable) setPhotoNote(`${unreadable} photo${unreadable > 1 ? 's' : ''} couldn't be read. Try a JPEG or a screenshot.`);
     setPreparing(false);
   };
 
   const removePhoto = (i: number) => {
-    setPhotos(p => { URL.revokeObjectURL(p[i].preview); return p.filter((_, j) => j !== i); });
+    resetUploads();
+    setPhotos(p => { URL.revokeObjectURL(p[i].preview); return p.filter((_, j) => j !== i).map(x => ({ ...x, status: 'waiting' as const })); });
     setPhotoNote('');
   };
 
-  // Uploads straight to storage with server-issued tokens. A photo that
-  // fails never blocks the quote; the success screen says how many.
-  const uploadPhotos = async (): Promise<string | undefined> => {
-    if (!photos.length) return undefined;
-    setUploadProgress('Uploading photos…');
-    let failed = photos.length;
-    let submissionId: string | undefined;
-    try {
-      const res = await fetch('/api/trade-in/photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ count: photos.length }) });
-      if (res.ok) {
-        const issued: { submissionId: string; uploads: { path: string; token: string }[] } = await res.json();
-        const storage = createClient().storage.from(TRADE_IN_PHOTO_BUCKET);
-        let done = 0;
-        failed = 0;
-        for (let i = 0; i < photos.length; i += 2) {
-          await Promise.all(photos.slice(i, i + 2).map(async (p, k) => {
-            const { path, token } = issued.uploads[i + k];
-            const { error } = await storage.uploadToSignedUrl(path, token, p.file, { contentType: 'image/jpeg' });
-            if (error) failed++;
-            setUploadProgress(`Uploading photo ${++done} of ${photos.length}…`);
-          }));
-        }
-        if (failed < photos.length) submissionId = issued.submissionId;
-      }
-    } catch { /* counted as failed below */ }
-    setFailedUploads(failed);
-    setUploadProgress('');
-    return submissionId;
+  // Uploads every photo not yet uploaded, straight to storage with
+  // server-issued tokens. A token stays valid for two hours and a failed
+  // upload never created its file, so a retry reuses the same paths and
+  // the photos stay in one folder on one lead. With fresh tokens the whole
+  // set goes again, into the new folder. Returns how many still failed.
+  // The ref is updated at once because postLead reads it in the same tick,
+  // before React has re-rendered with the new statuses.
+  const setStatuses = (status: PhotoStatus[]) => {
+    photosRef.current = photosRef.current.map((x, i) => ({ ...x, status: status[i] }));
+    setPhotos(photosRef.current);
   };
 
-  const handleSubmit = async () => {
-    setSubmitting(true);
-    try {
-      const photoSubmissionId = await uploadPhotos();
-      const res = await fetch('/api/trade-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, photoSubmissionId }) });
-      if (!res.ok) throw new Error();
-      setSubmitted(true);
-    } catch { alert('Failed to submit. Please call us directly.'); }
+  const uploadPending = async (): Promise<number> => {
+    const list = photosRef.current;
+    if (!list.length) return 0;
+    const fresh = !issuedRef.current;
+    if (fresh) {
+      try {
+        const res = await fetch('/api/trade-in/photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ count: list.length }) });
+        if (!res.ok) throw new Error();
+        issuedRef.current = await res.json();
+      } catch {
+        setStatuses(list.map(() => 'failed'));
+        return list.length;
+      }
+    }
+    const { uploads } = issuedRef.current!;
+    const storage = createClient().storage.from(TRADE_IN_PHOTO_BUCKET);
+    const status = list.map(p => (fresh ? 'waiting' : p.status));
+    const todo = list.map((_, i) => i).filter(i => status[i] !== 'uploaded');
+    let done = 0;
+    setUploadProgress('Uploading photos…');
+    for (let k = 0; k < todo.length; k += 2) {
+      await Promise.all(todo.slice(k, k + 2).map(async i => {
+        try {
+          const { error } = await storage.uploadToSignedUrl(uploads[i].path, uploads[i].token, list[i].file, { contentType: 'image/jpeg' });
+          // An upload that timed out can still have landed; its retry then meets the file.
+          status[i] = !error || /exist|duplicate/i.test(error.message) ? 'uploaded' : 'failed';
+        } catch { status[i] = 'failed'; }
+        setUploadProgress(`Uploading photo ${++done} of ${todo.length}…`);
+      }));
+    }
+    setStatuses(status as PhotoStatus[]);
+    setUploadProgress('');
+    return status.filter(s => s !== 'uploaded').length;
+  };
+
+  // Posts the lead with whatever photos made it. A 400 carries the
+  // validator's message, written for the seller, so it's shown as is.
+  const postLead = async () => {
+    const uploaded = photosRef.current.filter(p => p.status === 'uploaded').length;
+    const photoSubmissionId = uploaded ? issuedRef.current?.submissionId : undefined;
+    const res = await fetch('/api/trade-in', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, vinCheck: vinCheck(), photoSubmissionId }) });
+    if (res.status === 400) {
+      const body = await res.json().catch(() => ({}));
+      setSubmitError(body.error || 'Please check your answers and try again.');
+      return;
+    }
+    if (!res.ok) throw new Error();
+    setFailedUploads(photosRef.current.length - uploaded);
+    setRetryNeeded(false);
+    setSubmitted(true);
+  };
+
+  const run = async (work: () => Promise<void>) => {
+    setSubmitting(true); setSubmitError('');
+    try { await work(); }
+    catch { alert('Failed to submit. Please call us directly.'); }
     finally { setSubmitting(false); setUploadProgress(''); }
   };
 
-  const Label = ({ children }: { children: React.ReactNode }) => <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">{children}</label>;
+  const handleSubmit = () => run(async () => {
+    if (await uploadPending() > 0) { setRetryNeeded(true); return; }
+    await postLead();
+  });
+
+  // The first retry reuses the tokens; if that fails too, the next one
+  // starts over with fresh tokens in case the old ones were refused.
+  const retryPhotos = () => run(async () => {
+    if (retriesRef.current++ > 0) issuedRef.current = null;
+    if (await uploadPending() > 0) return;
+    setRetryNeeded(false);
+    await postLead();
+  });
+
+  const sendWithout = () => run(postLead);
+
+  const failedPhotos = photos.filter(p => p.status === 'failed');
+  const asking = parseDollars(form.askingPrice);
+  const step2Done = form.title && form.titleStatus && form.keys && form.runs && form.warningLights && form.majorProblems.length > 0;
+  const step3Done = form.reasonForSelling && form.sellTimeline && form.otherOffers && (form.reasonForSelling !== REASON_OTHER || form.reasonDetail.trim());
 
   return (
     <div className="max-w-2xl mx-auto">
       <div className="bg-white rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 to-slate-800 px-8 py-6 text-white">
-          <h2 className="text-2xl font-black">Get Your Instant Quote</h2>
+          <h2 className="text-2xl font-black">Get Your Cash Offer</h2>
           <p className="text-slate-400 text-sm mt-1">Step {step} of {totalSteps}</p>
           <div className="mt-4 h-1.5 bg-white/10 rounded-full overflow-hidden">
             <motion.div className="h-full bg-primary rounded-full" animate={{ width: `${(step / totalSteps) * 100}%` }} transition={{ duration: 0.5 }} />
@@ -213,14 +331,10 @@ export default function TradeInCalculator() {
               <motion.div key="s1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
                 <div>
                   <h3 className="text-xl font-black text-slate-900 mb-1">Let's Identify Your Vehicle</h3>
-                  <p className="text-slate-500 text-sm">VIN gives us the most accurate information for the best quote.</p>
-                </div>
-                <div className="flex gap-2 mb-4">
-                  <button onClick={() => setVinMode(true)} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer ${vinMode ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600'}`}>Enter VIN (Recommended)</button>
-                  <button onClick={() => setVinMode(false)} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer ${!vinMode ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600'}`}>Enter Manually</button>
+                  <p className="text-slate-500 text-sm">Your VIN lets us make an accurate offer, and it fills in the details for you.</p>
                 </div>
 
-                {vinMode ? (
+                {!detailsOpen ? (
                   <div className="space-y-3">
                     <div className="relative">
                       <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} />
@@ -229,60 +343,52 @@ export default function TradeInCalculator() {
                         className="input-field pl-12 h-14 font-mono uppercase tracking-wider"
                         maxLength={17}
                         value={vinInput}
-                        onChange={e => { setVinInput(e.target.value.toUpperCase()); setVinError(''); }}
+                        onChange={e => {
+                          const v = cleanVin(e.target.value);
+                          setVinInput(v); setVinFailed(false);
+                          setVinError(v.length === 17 && !VIN_RE.test(v) ? 'VINs are 17 letters and numbers (no I, O or Q).' : '');
+                        }}
                       />
                     </div>
                     {vinError && <p className="text-red-500 text-xs flex items-center gap-1"><AlertCircle size={14} /> {vinError}</p>}
-                    <p className="text-[11px] text-slate-400 italic">Find your VIN on the driver's side dashboard (visible through windshield) or inside the driver's door jamb.</p>
-                    <button onClick={decodeVin} disabled={vinLoading || vinInput.length < 11} className="btn-primary w-full h-14 disabled:opacity-50">
-                      {vinLoading ? 'Decoding...' : 'Decode VIN'} <ArrowRight size={18} />
+                    <p className="text-[11px] text-slate-400 italic">Find it on the driver&apos;s side dashboard (through the windshield) or the driver&apos;s door jamb.</p>
+                    <button onClick={() => lookupVin(vinInput)} disabled={vinLoading || !VIN_RE.test(vinInput)} className="btn-primary w-full h-14 disabled:opacity-50">
+                      {vinLoading ? 'Looking up…' : 'Look up my VIN'} <ArrowRight size={18} />
                     </button>
+                    {vinFailed && (
+                      <button onClick={typeDetails} className="btn-outline w-full h-14">Enter details myself</button>
+                    )}
                     <div className="flex items-center gap-3">
                       <div className="flex-1 border-t border-slate-200" />
                       <span className="text-xs text-slate-400 font-bold uppercase">or scan it</span>
                       <div className="flex-1 border-t border-slate-200" />
                     </div>
-                    <VinScannerButton
-                      onScan={(vin) => {
-                        setVinInput(vin);
-                        // Auto-decode after scan
-                        setTimeout(async () => {
-                          setVinLoading(true); setVinError('');
-                          try {
-                            const result = await decodeSingleVin(vin);
-                            if (!result.error) {
-                              setForm(p => ({ 
-                                ...p, vin, year: result.year, make: result.make, model: result.model, 
-                                trim: result.trim, engine: result.engine, body_type: result.body_type, 
-                                transmission: result.transmission, fuel_type: result.fuel_type, 
-                                drivetrain: result.drivetrain, cylinders: result.cylinders, doors: result.doors 
-                              }));
-                              next();
-                            } else { setVinError('Could not decode scanned VIN. Try again or enter manually.'); }
-                          } catch { setVinError('Network error. Please try again.'); }
-                          finally { setVinLoading(false); }
-                        }, 100);
-                      }}
-                      variant="public"
-                      className="w-full justify-center"
-                    />
+                    <VinScannerButton onScan={(vin) => lookupVin(vin)} variant="public" className="w-full justify-center" />
                     <p className="text-[10px] text-slate-400 text-center">📱 Point your camera at the VIN plate for instant accuracy</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
+                    <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Car className="text-slate-400 flex-shrink-0" size={20} />
+                        <span className="font-mono text-sm tracking-wider text-slate-700 truncate">{form.vin}</span>
+                      </div>
+                      <button onClick={changeVin} className="text-primary text-sm font-bold cursor-pointer flex-shrink-0">Change</button>
+                    </div>
+                    <p className="text-slate-500 text-sm">{decoded ? "We looked up your VIN. Check these and fix anything that's wrong." : "Enter your car's details."}</p>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label>Year *</Label>
                         <select className="input-field h-12" value={form.year} onChange={e => { u('year', e.target.value); u('model', ''); }}>
                           <option value="">Select Year</option>
-                          {Array.from({ length: 30 }, (_, i) => String(2026 - i)).map(y => <option key={y} value={y}>{y}</option>)}
+                          {withCurrent(YEARS, form.year).map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
                       </div>
                       <div>
                         <Label>Make *</Label>
                         <select className="input-field h-12" value={form.make} onChange={e => { u('make', e.target.value); u('model', ''); }}>
                           <option value="">Select Make</option>
-                          {MAKES.map(m => <option key={m} value={m}>{m}</option>)}
+                          {withCurrent(MAKES, form.make).map(m => <option key={m} value={m}>{m}</option>)}
                         </select>
                       </div>
                     </div>
@@ -294,7 +400,7 @@ export default function TradeInCalculator() {
                         ) : fetchedModels.length > 0 ? (
                           <select className="input-field h-12" value={form.model} onChange={e => u('model', e.target.value)}>
                             <option value="">Select Model</option>
-                            {fetchedModels.map(m => <option key={m} value={m}>{m}</option>)}
+                            {withCurrent(fetchedModels, form.model).map(m => <option key={m} value={m}>{m}</option>)}
                           </select>
                         ) : (
                           <input placeholder="e.g. Civic" className="input-field h-12" value={form.model} onChange={e => u('model', e.target.value)} />
@@ -302,7 +408,8 @@ export default function TradeInCalculator() {
                       </div>
                       <div><Label>Trim</Label><input placeholder="e.g. EX" className="input-field h-12" value={form.trim} onChange={e => u('trim', e.target.value)} /></div>
                     </div>
-                    <button onClick={next} disabled={!form.year || !form.make || !form.model} className="btn-primary w-full h-14 disabled:opacity-50">
+                    <div><Label>Current Mileage *</Label><input inputMode="numeric" placeholder="e.g. 85,000" className="input-field h-14" value={form.mileage} onChange={e => u('mileage', e.target.value)} /></div>
+                    <button onClick={next} disabled={!form.year || !form.make || !form.model || !parseDollars(form.mileage)} className="btn-primary w-full h-14 disabled:opacity-50">
                       Continue <ArrowRight size={18} />
                     </button>
                   </div>
@@ -310,56 +417,57 @@ export default function TradeInCalculator() {
               </motion.div>
             ) : step === 2 ? (
               <motion.div key="s2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                {form.vin && (
-                  <div className="p-4 rounded-xl bg-green-50 border border-green-200 flex items-start gap-3">
-                    <Car className="text-green-600 flex-shrink-0 mt-0.5" size={20} />
-                    <div>
-                      <p className="font-bold text-green-800">{form.year} {form.make} {form.model} {form.trim}</p>
-                      {form.engine && <p className="text-green-600 text-sm">{form.engine}</p>}
-                      <p className="text-green-500 text-xs mt-1">VIN: {form.vin}</p>
-                    </div>
-                  </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Can we buy it?</h3>
+                  <p className="text-slate-500 text-sm">These decide whether we can buy it and what it&apos;s worth to us.</p>
+                </div>
+                <div><Label>Do you have the title?</Label><OptionGrid options={TITLE_OPTIONS} value={form.title} onChange={v => u('title', v)} /></div>
+                {form.title === TITLE_LOAN && (
+                  <div><Label>About how much do you still owe? (optional)</Label><Money value={form.loanPayoff} onChange={v => u('loanPayoff', v)} placeholder="e.g. 4,000" /></div>
                 )}
-                <div><Label>Current Mileage *</Label><input type="number" placeholder="e.g. 85,000" className="input-field h-14" value={form.mileage} onChange={e => u('mileage', e.target.value)} /></div>
-                <div><Label>Exterior Color</Label><input placeholder="e.g. Silver" className="input-field h-14" value={form.exteriorColor} onChange={e => u('exteriorColor', e.target.value)} /></div>
-                <div><Label>Are you the original owner?</Label>
-                  <div className="flex gap-3">
-                    {['Yes', 'No'].map(v => <button key={v} onClick={() => u('isOriginalOwner', v)} className={`flex-1 py-3 rounded-xl border text-sm font-bold cursor-pointer transition-all ${form.isOriginalOwner === v ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 text-slate-600'}`}>{v}</button>)}
-                  </div>
-                </div>
-                <div><Label>How long have you owned it?</Label>
-                  <OptionGrid options={['Less than 1 year', '1-3 years', '3-5 years', '5+ years']} value={form.ownershipDuration} onChange={v => u('ownershipDuration', v)} />
-                </div>
+                <div><Label>Title status</Label><OptionGrid options={TITLE_STATUS_OPTIONS} value={form.titleStatus} onChange={v => u('titleStatus', v)} /></div>
+                <div><Label>Do you have the keys?</Label><OptionGrid options={KEYS_OPTIONS} value={form.keys} onChange={v => u('keys', v)} /></div>
+                <div><Label>Does it run and drive?</Label><OptionGrid options={RUNS_OPTIONS} value={form.runs} onChange={v => u('runs', v)} /></div>
+                <div><Label>Any dashboard warning lights?</Label><OptionGrid options={WARNING_OPTIONS} value={form.warningLights} onChange={v => u('warningLights', v)} /></div>
+                <div><Label>Any major problems? Pick all that apply.</Label><MultiOptionGrid options={PROBLEM_OPTIONS} value={form.majorProblems} onChange={toggleProblem} /></div>
+                <div><Label>Anything else we should know about the car? (optional)</Label><textarea rows={3} maxLength={2000} className="input-field resize-none p-4" value={form.carNotes} onChange={e => u('carNotes', e.target.value)} /></div>
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={next} disabled={!form.mileage} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
+                  <button onClick={next} disabled={!step2Done} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
                 </div>
               </motion.div>
             ) : step === 3 ? (
               <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                <h3 className="text-lg font-black text-slate-900">Exterior Condition</h3>
-                <div><Label>How does your car look from 10 feet away?</Label><OptionGrid options={EXTERIOR_LOOK} value={form.exteriorLook} onChange={v => u('exteriorLook', v)} /></div>
-                <div><Label>Any dents, scratches, or paint issues?</Label><OptionGrid options={DENTS} value={form.dentsScratches} onChange={v => u('dentsScratches', v)} /></div>
-                <div><Label>Windshield condition?</Label><OptionGrid options={WINDSHIELD} value={form.windshield} onChange={v => u('windshield', v)} /></div>
-                <div><Label>Tire condition?</Label><OptionGrid options={TIRES} value={form.tireCondition} onChange={v => u('tireCondition', v)} /></div>
-                <div><Label>Any rust?</Label><OptionGrid options={RUST} value={form.rust} onChange={v => u('rust', v)} /></div>
+                <h3 className="text-lg font-black text-slate-900">Your situation</h3>
+                <div><Label>Why are you selling?</Label><OptionGrid options={REASON_OPTIONS} value={form.reasonForSelling} onChange={v => u('reasonForSelling', v)} /></div>
+                <div>
+                  <Label>{form.reasonForSelling === REASON_OTHER ? "What's the reason?" : 'Want to tell us more? (optional)'}</Label>
+                  <textarea rows={2} maxLength={1000} className="input-field resize-none p-4" value={form.reasonDetail} onChange={e => u('reasonDetail', e.target.value)} />
+                </div>
+                <div><Label>How soon do you want to sell?</Label><OptionGrid options={TIMELINE_OPTIONS} value={form.sellTimeline} onChange={v => u('sellTimeline', v)} /></div>
+                <div><Label>Have you had other offers?</Label><OptionGrid options={OFFERS_OPTIONS} value={form.otherOffers} onChange={v => u('otherOffers', v)} /></div>
+                {form.otherOffers === 'Yes' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><Label>From who?</Label><input placeholder="e.g. CarMax" maxLength={100} className="input-field h-14" value={form.otherOfferFrom} onChange={e => u('otherOfferFrom', e.target.value)} /></div>
+                    <div><Label>How much?</Label><Money value={form.otherOfferAmount} onChange={v => u('otherOfferAmount', v)} /></div>
+                  </div>
+                )}
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={next} className="btn-primary flex-[2] h-14">Continue <ArrowRight size={18} /></button>
+                  <button onClick={next} disabled={!step3Done} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
                 </div>
               </motion.div>
             ) : step === 4 ? (
               <motion.div key="s4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
-                <h3 className="text-lg font-black text-slate-900">Interior & Mechanical</h3>
-                <div><Label>How's the interior?</Label><OptionGrid options={INTERIOR} value={form.interiorCondition} onChange={v => u('interiorCondition', v)} /></div>
-                <div><Label>Any odors? (Be honest — it won't hurt your quote)</Label><OptionGrid options={ODORS} value={form.odors} onChange={v => u('odors', v)} /></div>
-                <div><Label>Dashboard warning lights on?</Label><OptionGrid options={WARNINGS} value={form.warningLights} onChange={v => u('warningLights', v)} /></div>
-                <div><Label>All features working? (AC, windows, locks, radio)</Label><OptionGrid options={FEATURES} value={form.workingFeatures} onChange={v => u('workingFeatures', v)} /></div>
-                <div><Label>When was the last oil change?</Label><OptionGrid options={OIL_CHANGE} value={form.lastOilChange} onChange={v => u('lastOilChange', v)} /></div>
-                <div><Label>Has this vehicle been in any accidents?</Label><OptionGrid options={ACCIDENTS} value={form.accidentHistory} onChange={v => u('accidentHistory', v)} /></div>
+                <h3 className="text-lg font-black text-slate-900">Your price</h3>
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5">
+                  <p className="font-black text-slate-900 mb-1">How we price</p>
+                  <p className="text-slate-600 text-sm">We buy at wholesale, the price dealers pay, not the sticker price you see on a lot. If getting top dollar matters most, a private sale will get you more. If you want cash fast with no hassle, that&apos;s what we do.</p>
+                </div>
+                <div><Label>How much do you want for it?</Label><Money value={form.askingPrice} onChange={v => u('askingPrice', v)} placeholder="e.g. 3,000" /></div>
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={next} className="btn-primary flex-[2] h-14">Continue <ArrowRight size={18} /></button>
+                  <button onClick={next} disabled={!asking || asking > MAX_PRICE} className="btn-primary flex-[2] h-14 disabled:opacity-50">Continue <ArrowRight size={18} /></button>
                 </div>
               </motion.div>
             ) : step === 5 ? (
@@ -408,10 +516,25 @@ export default function TradeInCalculator() {
                   {/* Honeypot */}
                   <input name="company_url" value={form.company_url} onChange={e => u('company_url', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} />
                 </div>
-                <div><Label>Anything else we should know?</Label><textarea rows={2} placeholder="Additional notes about your vehicle..." className="input-field resize-none p-4" value={form.notes} onChange={e => u('notes', e.target.value)} /></div>
+                {retryNeeded && !submitting && failedPhotos.length > 0 && (
+                  <div className="rounded-2xl border border-red-200 bg-red-50 p-5 space-y-3" role="alert">
+                    <p className="font-bold text-red-800">{failedPhotos.length} photo{failedPhotos.length > 1 ? 's' : ''} didn&apos;t upload.</p>
+                    <div className="flex flex-wrap gap-2">
+                      {failedPhotos.map(p => (
+                        // eslint-disable-next-line @next/next/no-img-element -- local blob preview
+                        <img key={p.preview} src={p.preview} alt="Photo that didn't upload" className="w-14 h-14 rounded-lg object-cover ring-2 ring-red-500" />
+                      ))}
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <button onClick={retryPhotos} className="btn-primary flex-1 h-12"><RotateCcw size={16} /> Retry failed photos</button>
+                      <button onClick={sendWithout} className="btn-outline flex-1 h-12">Send without them</button>
+                    </div>
+                  </div>
+                )}
+                {submitError && <p className="text-red-500 text-sm flex items-center gap-1" role="alert"><AlertCircle size={16} /> {submitError}</p>}
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
-                  <button onClick={handleSubmit} disabled={submitting || !form.name || !form.phone || !form.consent} className="btn-primary flex-[2] h-14 disabled:opacity-50">
+                  <button onClick={handleSubmit} disabled={submitting || retryNeeded || !form.name || !form.phone || !form.consent} className="btn-primary flex-[2] h-14 disabled:opacity-50">
                     {uploadProgress || (submitting ? 'Submitting...' : 'Get My Quote')} <Send size={18} />
                   </button>
                 </div>

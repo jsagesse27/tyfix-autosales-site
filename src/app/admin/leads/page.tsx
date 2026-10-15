@@ -6,6 +6,7 @@ import { Search, Trash2, Camera } from 'lucide-react';
 import { timeAgo } from '@/lib/utils';
 import type { Lead } from '@/lib/types';
 import { SIGNED_VIEW_SECONDS, TRADE_IN_PHOTO_BUCKET, leadPhotoPaths } from '@/lib/trade-in-photos';
+import { SELLER_KEYS } from '@/lib/trade-in';
 
 export default function AdminLeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -291,6 +292,25 @@ export default function AdminLeadsPage() {
             </div>
 
             <div className="p-8 max-h-[70vh] overflow-y-auto font-sans">
+              {/* Trade-ins from the motivated-seller form (2026-10-13) carry an asking price; older ones don't. */}
+              {selectedLead.extra_data?.askingPrice && (() => {
+                const x = selectedLead.extra_data as Record<string, any>;
+                const offers = x.otherOffers === 'Yes'
+                  ? ['Yes', x.otherOfferFrom && `from ${x.otherOfferFrom}`, x.otherOfferAmount && `$${Number(x.otherOfferAmount).toLocaleString('en-US')}`].filter(Boolean).join(', ')
+                  : x.otherOffers;
+                return (
+                  <div className="rounded-3xl bg-amber-50 border border-amber-100 p-6 mb-8">
+                    <h4 className="text-[10px] font-black text-amber-500 uppercase tracking-widest mb-2">Seller</h4>
+                    <p className="text-3xl font-black text-slate-900 mb-3">${Number(x.askingPrice).toLocaleString('en-US')}</p>
+                    <div className="space-y-1 text-sm text-slate-700">
+                      <p><span className="font-bold">Reason:</span> {x.reasonForSelling}</p>
+                      {x.reasonDetail && <p className="text-slate-600 pl-3">{x.reasonDetail}</p>}
+                      <p><span className="font-bold">Timeline:</span> {x.sellTimeline}</p>
+                      <p><span className="font-bold">Other offers:</span> {offers}</p>
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="grid grid-cols-2 gap-8 mb-8">
                 <div>
                   <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Contact Methods</h4>
@@ -358,10 +378,10 @@ export default function AdminLeadsPage() {
                 <div>
                   <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Detailed Submission Info</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {Object.entries(selectedLead.extra_data).filter(([key]) => key !== 'photos' && key !== 'photo_submission').map(([key, value]: [string, any]) => (
+                    {Object.entries(selectedLead.extra_data).filter(([key, value]) => key !== 'photos' && key !== 'photo_submission' && !(SELLER_KEYS as readonly string[]).includes(key) && value !== null && value !== '').map(([key, value]: [string, any]) => (
                       <div key={key} className="p-3 bg-white border border-slate-100 rounded-xl">
                         <span className="text-[10px] font-bold text-slate-400 uppercase block leading-none mb-1">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
-                        <span className="text-sm font-black text-slate-900 uppercase tracking-tight">{String(value)}</span>
+                        <span className="text-sm font-black text-slate-900 uppercase tracking-tight">{Array.isArray(value) ? value.join(', ') : String(value)}</span>
                       </div>
                     ))}
                   </div>
