@@ -58,7 +58,7 @@ assert.ok(route.includes('contact_consent: true'), 'api/trade-in must save conta
 const valid = (): Record<string, unknown> => ({
   vin: '1HGCM82633A004352', year: '2003', make: 'Honda', model: 'Accord', mileage: '120,000',
   title: TITLE_LOAN, loanPayoff: '1,500', titleStatus: 'Clean', keys: 'Yes', runs: 'Runs and drives',
-  warningLights: 'None', majorProblems: ['None'], reasonForSelling: 'Need cash fast',
+  warningLights: ['None'], majorProblems: ['None'], reasonForSelling: ['Need cash fast'],
   sellTimeline: 'This week', otherOffers: 'Yes', otherOfferFrom: 'CarMax', otherOfferAmount: '2200',
   askingPrice: '$3,000',
 });
@@ -89,9 +89,24 @@ rejects({ title: 'Stolen' }, 'Please answer every question.');
 rejects({ majorProblems: [] }, 'Pick the problems, or None.');
 rejects({ majorProblems: ['None', 'Engine'] }, 'Pick the problems, or None.');
 rejects({ majorProblems: ['Spaceship'] }, 'Pick the problems, or None.');
-rejects({ reasonForSelling: 'Other', reasonDetail: '' }, "Tell us the reason you're selling.");
+rejects({ reasonForSelling: ['Other'], reasonDetail: '' }, "Tell us the reason you're selling.");
+rejects({ reasonForSelling: [] }, 'Please answer every question.');
+rejects({ reasonForSelling: 'Need cash fast' }, 'Please answer every question.');
+rejects({ warningLights: [] }, 'Pick the warning lights, or None.');
+rejects({ warningLights: ['None', 'ABS'] }, 'Pick the warning lights, or None.');
+rejects({ warningLights: ['Disco ball'] }, 'Pick the warning lights, or None.');
+rejects({ warningLights: ['Other'] }, 'Tell us which other warning light is on.');
 
-assert.equal(ok({ ...valid(), reasonForSelling: 'Other', reasonDetail: 'Divorce' }).reasonDetail, 'Divorce');
+// Several lights and several reasons are joined for the lead; Other's text rides along.
+const many = ok({ ...valid(), warningLights: ['Check engine', 'Other'], warningLightsOther: 'Transmission',
+  reasonForSelling: ['Need cash fast', 'Moving'] });
+assert.equal(many.warningLights, 'Check engine, Other');
+assert.equal(many.warningLightsOther, 'Transmission');
+assert.equal(many.reasonForSelling, 'Need cash fast, Moving');
+assert.ok(tradeInMessage(many, 0).includes('Warning lights: Check engine, Other (other: Transmission)'));
+assert.equal(ok({ ...valid(), warningLights: ['ABS'], warningLightsOther: 'ignored' }).warningLightsOther, '');
+
+assert.equal(ok({ ...valid(), reasonForSelling: ['Other'], reasonDetail: 'Divorce' }).reasonDetail, 'Divorce');
 assert.equal(ok({ ...valid(), title: 'In hand, in my name' }).loanPayoff, null);
 const noOffers = ok({ ...valid(), otherOffers: 'No' });
 assert.equal(noOffers.otherOfferFrom, '');

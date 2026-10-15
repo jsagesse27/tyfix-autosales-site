@@ -12,7 +12,7 @@ import { COMPRESSION, MAX_TRADE_IN_PHOTOS, SUGGESTED_SHOTS, TRADE_IN_PHOTO_BUCKE
 import {
   KEYS_OPTIONS, MAX_PRICE, OFFERS_OPTIONS, PROBLEM_NONE, PROBLEM_OPTIONS, REASON_OPTIONS, REASON_OTHER,
   RUNS_OPTIONS, TIMELINE_OPTIONS, TITLE_LOAN, TITLE_OPTIONS, TITLE_STATUS_OPTIONS, VIN_CHECK, VIN_RE,
-  WARNING_OPTIONS, cleanVin, parseDollars,
+  WARNING_NONE, WARNING_OPTIONS, WARNING_OTHER, cleanVin, parseDollars,
 } from '@/lib/trade-in';
 
 const optionClass = (on: boolean) => `text-left px-4 py-3 rounded-xl border text-sm transition-all cursor-pointer ${on ? 'border-primary bg-primary/5 text-primary font-bold' : 'border-slate-200 text-slate-600 hover:border-slate-300'}`;
@@ -76,9 +76,9 @@ export default function TradeInCalculator() {
   const [form, setForm] = useState({
     vin: '', year: '', make: '', model: '', trim: '', engine: '', mileage: '',
     body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
-    title: '', loanPayoff: '', titleStatus: '', keys: '', runs: '', warningLights: '',
+    title: '', loanPayoff: '', titleStatus: '', keys: '', runs: '', warningLights: [] as string[], warningLightsOther: '',
     majorProblems: [] as string[], carNotes: '',
-    reasonForSelling: '', reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
+    reasonForSelling: [] as string[], reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
     askingPrice: '',
     name: '', phone: '', email: '', company_url: '', consent: false,
   });
@@ -90,11 +90,21 @@ export default function TradeInCalculator() {
   const [failedUploads, setFailedUploads] = useState(0);
   const [retryNeeded, setRetryNeeded] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const formTop = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
   const photosRef = useRef(photos);
   photosRef.current = photos;
   // Upload tokens for the current photo set, and how many retries it has had.
   const issuedRef = useRef<Issued | null>(null);
   const retriesRef = useRef(0);
+
+  // Steps differ in height, so a new step would otherwise open wherever the
+  // last one left the page, often below the form. Bring the form's top back
+  // into view on every step change (not on first load).
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    formTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [step, submitted]);
 
   // Free the preview images when the form goes away.
   useEffect(() => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.preview)), []);
@@ -176,11 +186,12 @@ export default function TradeInCalculator() {
     return (['year', 'make', 'model', 'trim'] as const).some(k => form[k] !== decoded[k]) ? VIN_CHECK.edited : VIN_CHECK.confirmed;
   };
 
-  // "None" stands alone: picking it clears the rest, picking a problem clears it.
-  const toggleProblem = (opt: string) => {
-    const cur = form.majorProblems;
-    if (opt === PROBLEM_NONE) u('majorProblems', [PROBLEM_NONE]);
-    else u('majorProblems', cur.includes(opt) ? cur.filter(p => p !== opt) : [...cur.filter(p => p !== PROBLEM_NONE), opt]);
+  // Multi-select toggle. "None" stands alone: picking it clears the rest,
+  // picking anything else clears it.
+  const toggle = (key: 'majorProblems' | 'warningLights' | 'reasonForSelling', none?: string) => (opt: string) => {
+    const cur = form[key];
+    if (opt === none) u(key, [opt]);
+    else u(key, cur.includes(opt) ? cur.filter(p => p !== opt) : [...cur.filter(p => p !== none), opt]);
   };
 
   // Changing the photo set throws away the tokens issued for the old one.
@@ -305,11 +316,12 @@ export default function TradeInCalculator() {
 
   const failedPhotos = photos.filter(p => p.status === 'failed');
   const asking = parseDollars(form.askingPrice);
-  const step2Done = form.title && form.titleStatus && form.keys && form.runs && form.warningLights && form.majorProblems.length > 0;
-  const step3Done = form.reasonForSelling && form.sellTimeline && form.otherOffers && (form.reasonForSelling !== REASON_OTHER || form.reasonDetail.trim());
+  const step2Done = form.title && form.titleStatus && form.keys && form.runs && form.majorProblems.length > 0
+    && form.warningLights.length > 0 && (!form.warningLights.includes(WARNING_OTHER) || form.warningLightsOther.trim());
+  const step3Done = form.reasonForSelling.length > 0 && form.sellTimeline && form.otherOffers && (!form.reasonForSelling.includes(REASON_OTHER) || form.reasonDetail.trim());
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div ref={formTop} className="max-w-2xl mx-auto scroll-mt-24">
       <div className="bg-white rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 to-slate-800 px-8 py-6 text-white">
@@ -443,8 +455,11 @@ export default function TradeInCalculator() {
                 <div><Label>Title status</Label><OptionGrid options={TITLE_STATUS_OPTIONS} value={form.titleStatus} onChange={v => u('titleStatus', v)} /></div>
                 <div><Label>Do you have the keys?</Label><OptionGrid options={KEYS_OPTIONS} value={form.keys} onChange={v => u('keys', v)} /></div>
                 <div><Label>Does it run and drive?</Label><OptionGrid options={RUNS_OPTIONS} value={form.runs} onChange={v => u('runs', v)} /></div>
-                <div><Label>Any dashboard warning lights?</Label><OptionGrid options={WARNING_OPTIONS} value={form.warningLights} onChange={v => u('warningLights', v)} /></div>
-                <div><Label>Any major problems? Pick all that apply.</Label><MultiOptionGrid options={PROBLEM_OPTIONS} value={form.majorProblems} onChange={toggleProblem} /></div>
+                <div><Label>Any dashboard warning lights on? Pick all that apply.</Label><MultiOptionGrid options={WARNING_OPTIONS} value={form.warningLights} onChange={toggle('warningLights', WARNING_NONE)} /></div>
+                {form.warningLights.includes(WARNING_OTHER) && (
+                  <div><Label>Which other light?</Label><input placeholder="e.g. Transmission light" maxLength={100} className="input-field h-14" value={form.warningLightsOther} onChange={e => u('warningLightsOther', e.target.value)} /></div>
+                )}
+                <div><Label>Any major problems? Pick all that apply.</Label><MultiOptionGrid options={PROBLEM_OPTIONS} value={form.majorProblems} onChange={toggle('majorProblems', PROBLEM_NONE)} /></div>
                 <div><Label>Anything else we should know about the car? (optional)</Label><textarea rows={3} maxLength={2000} className="input-field resize-none p-4" value={form.carNotes} onChange={e => u('carNotes', e.target.value)} /></div>
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
@@ -454,9 +469,9 @@ export default function TradeInCalculator() {
             ) : step === 3 ? (
               <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-5">
                 <h3 className="text-lg font-black text-slate-900">Your situation</h3>
-                <div><Label>Why are you selling?</Label><OptionGrid options={REASON_OPTIONS} value={form.reasonForSelling} onChange={v => u('reasonForSelling', v)} /></div>
+                <div><Label>Why are you selling? Pick all that apply.</Label><MultiOptionGrid options={REASON_OPTIONS} value={form.reasonForSelling} onChange={toggle('reasonForSelling')} /></div>
                 <div>
-                  <Label>{form.reasonForSelling === REASON_OTHER ? "What's the reason?" : 'Want to tell us more? (optional)'}</Label>
+                  <Label>{form.reasonForSelling.includes(REASON_OTHER) ? "What's the reason?" : 'Want to tell us more? (optional)'}</Label>
                   <textarea rows={2} maxLength={1000} className="input-field resize-none p-4" value={form.reasonDetail} onChange={e => u('reasonDetail', e.target.value)} />
                 </div>
                 <div><Label>How soon do you want to sell?</Label><OptionGrid options={TIMELINE_OPTIONS} value={form.sellTimeline} onChange={v => u('sellTimeline', v)} /></div>

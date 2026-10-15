@@ -11,7 +11,12 @@ export const TITLE_LOAN = TITLE_OPTIONS[3];
 export const TITLE_STATUS_OPTIONS = ['Clean', 'Salvage or rebuilt', 'Not sure'] as const;
 export const KEYS_OPTIONS = ['Yes', 'No'] as const;
 export const RUNS_OPTIONS = ['Runs and drives', 'Runs, not safe to drive', "Doesn't start"] as const;
-export const WARNING_OPTIONS = ['None', 'Check engine light', 'Several lights on'] as const;
+export const WARNING_OPTIONS = [
+  'Check engine', 'ABS', 'Airbag', 'Battery or charging', 'Oil pressure', 'Engine temperature',
+  'Brake warning', 'Tire pressure', 'Traction control', 'None', 'Other',
+] as const;
+export const WARNING_NONE = 'None';
+export const WARNING_OTHER = 'Other';
 export const PROBLEM_OPTIONS = ['Engine', 'Transmission', 'Frame damage', 'Flood damage', 'None'] as const;
 export const PROBLEM_NONE = 'None';
 export const REASON_OPTIONS = ['Need cash fast', "Repairs I can't afford", 'Behind on payments', 'Moving', 'Bought another car', "Just seeing what it's worth", 'Other'] as const;
@@ -50,7 +55,8 @@ export const VIN_CHECK = {
 export type TradeInData = {
   vin: string; year: string; make: string; model: string; trim: string; mileage: number; vinCheck: string;
   engine: string; body_type: string; transmission: string; fuel_type: string; drivetrain: string; cylinders: string; doors: string;
-  title: string; loanPayoff: number | null; titleStatus: string; keys: string; runs: string; warningLights: string;
+  title: string; loanPayoff: number | null; titleStatus: string; keys: string; runs: string;
+  warningLights: string; warningLightsOther: string;
   majorProblems: string; carNotes: string;
   reasonForSelling: string; reasonDetail: string; sellTimeline: string;
   otherOffers: string; otherOfferFrom: string; otherOfferAmount: number | null; askingPrice: number;
@@ -59,6 +65,14 @@ export type TradeInData = {
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const oneOf = (v: unknown, list: readonly string[]) => (typeof v === 'string' && list.includes(v) ? v : '');
 const inRange = (n: number | null, max: number) => (n !== null && n >= 1 && n <= max ? n : null);
+
+/** A multi-select answer: at least one listed option, and `none` (if given) only on its own. Null when invalid. */
+function pickMany(raw: unknown, list: readonly string[], none?: string): string[] | null {
+  const picked = Array.isArray(raw) ? [...new Set(raw)] : [];
+  if (!picked.length || !picked.every((p) => typeof p === 'string' && list.includes(p))) return null;
+  if (none && picked.includes(none) && picked.length > 1) return null;
+  return picked as string[];
+}
 
 export function validateTradeIn(body: Record<string, unknown>): { ok: true; data: TradeInData } | { ok: false; error: string } {
   const fail = (error: string) => ({ ok: false as const, error });
@@ -82,11 +96,9 @@ export function validateTradeIn(body: Record<string, unknown>): { ok: true; data
   const titleStatus = oneOf(body.titleStatus, TITLE_STATUS_OPTIONS);
   const keys = oneOf(body.keys, KEYS_OPTIONS);
   const runs = oneOf(body.runs, RUNS_OPTIONS);
-  const warningLights = oneOf(body.warningLights, WARNING_OPTIONS);
-  const reasonForSelling = oneOf(body.reasonForSelling, REASON_OPTIONS);
   const sellTimeline = oneOf(body.sellTimeline, TIMELINE_OPTIONS);
   const otherOffers = oneOf(body.otherOffers, OFFERS_OPTIONS);
-  if (!title || !titleStatus || !keys || !runs || !warningLights || !reasonForSelling || !sellTimeline || !otherOffers) {
+  if (!title || !titleStatus || !keys || !runs || !sellTimeline || !otherOffers) {
     return fail('Please answer every question.');
   }
 
@@ -96,18 +108,18 @@ export function validateTradeIn(body: Record<string, unknown>): { ok: true; data
     if (loanPayoff === null) return fail('Enter the payoff as a dollar amount, or leave it blank.');
   }
 
-  const raw = body.majorProblems;
-  const problems = Array.isArray(raw) ? [...new Set(raw)] : [];
-  if (
-    !problems.length ||
-    !problems.every((p) => typeof p === 'string' && (PROBLEM_OPTIONS as readonly string[]).includes(p)) ||
-    (problems.includes(PROBLEM_NONE) && problems.length > 1)
-  ) {
-    return fail('Pick the problems, or None.');
-  }
+  const lights = pickMany(body.warningLights, WARNING_OPTIONS, WARNING_NONE);
+  if (!lights) return fail('Pick the warning lights, or None.');
+  const warningLightsOther = lights.includes(WARNING_OTHER) ? text(body.warningLightsOther, 100) : '';
+  if (lights.includes(WARNING_OTHER) && !warningLightsOther) return fail('Tell us which other warning light is on.');
 
+  const problems = pickMany(body.majorProblems, PROBLEM_OPTIONS, PROBLEM_NONE);
+  if (!problems) return fail('Pick the problems, or None.');
+
+  const reasons = pickMany(body.reasonForSelling, REASON_OPTIONS);
+  if (!reasons) return fail('Please answer every question.');
   const reasonDetail = text(body.reasonDetail, 1000);
-  if (reasonForSelling === REASON_OTHER && !reasonDetail) return fail("Tell us the reason you're selling.");
+  if (reasons.includes(REASON_OTHER) && !reasonDetail) return fail("Tell us the reason you're selling.");
 
   let otherOfferFrom = '';
   let otherOfferAmount: number | null = null;
@@ -128,9 +140,10 @@ export function validateTradeIn(body: Record<string, unknown>): { ok: true; data
       vin, year, make, model, trim: text(body.trim, 50), mileage, vinCheck,
       engine: text(body.engine, 100), body_type: text(body.body_type, 50), transmission: text(body.transmission, 50),
       fuel_type: text(body.fuel_type, 50), drivetrain: text(body.drivetrain, 50), cylinders: text(body.cylinders, 10), doors: text(body.doors, 5),
-      title, loanPayoff, titleStatus, keys, runs, warningLights,
-      majorProblems: (problems as string[]).join(', '), carNotes: text(body.carNotes, 2000),
-      reasonForSelling, reasonDetail, sellTimeline, otherOffers, otherOfferFrom, otherOfferAmount, askingPrice,
+      title, loanPayoff, titleStatus, keys, runs,
+      warningLights: lights.join(', '), warningLightsOther,
+      majorProblems: problems.join(', '), carNotes: text(body.carNotes, 2000),
+      reasonForSelling: reasons.join(', '), reasonDetail, sellTimeline, otherOffers, otherOfferFrom, otherOfferAmount, askingPrice,
     },
   };
 }
@@ -159,7 +172,7 @@ export function tradeInMessage(d: TradeInData, photoCount: number): string {
     `Title status: ${d.titleStatus}`,
     `Keys: ${d.keys}`,
     `Runs: ${d.runs}`,
-    `Warning lights: ${d.warningLights}`,
+    `Warning lights: ${d.warningLights}${d.warningLightsOther ? ` (other: ${d.warningLightsOther})` : ''}`,
     `Major problems: ${d.majorProblems}`,
     `Photos: ${photoCount ? `${photoCount} attached (open the lead in admin)` : 'None'}`,
     '',
