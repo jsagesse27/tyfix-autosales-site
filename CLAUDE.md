@@ -63,7 +63,9 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   lights, major problems). Warning lights, major problems and reasons are multi-select; "None"
   stands alone, and "Other" needs its text box filled. Step 2 also asks whether the car is stock or modified; anything but
   stock needs a description. Photos are required (at least one, both outside and inside asked for,
-  enforced in the form only, so a storage listing error never costs a lead). Each step change scrolls back to the top of
+  enforced in the form only, so a storage listing error never costs a lead). Answers are kept in the seller's browser (`localStorage`,
+  key `tyfix-trade-in-draft`) so a seller who leaves for photos can resume: never contact details
+  or consent, never the database, dropped on submit, "Start over" or after 14 days. Each step change scrolls back to the top of
   the form, because steps differ in height and Continue otherwise left sellers below it. The VIN is encouraged, not required (2026-10-15, for fewer drop-offs): a
   seller can skip it and type year, make and model, with a note that a VIN gets a more accurate
   offer. A VIN that is given must be 17 characters with no I, O or Q. After a decode the seller

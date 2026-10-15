@@ -59,6 +59,49 @@ const withCurrent = (list: string[], value: string) => (value && !list.includes(
 
 const YEARS = Array.from({ length: 30 }, (_, i) => String(2026 - i));
 
+const EMPTY_FORM = {
+  vin: '', year: '', make: '', model: '', trim: '', engine: '', mileage: '',
+  body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
+  title: '', loanPayoff: '', titleStatus: '', keys: '', runs: '', warningLights: [] as string[], warningLightsOther: '',
+  majorProblems: [] as string[], modifications: '', modificationDetails: '', carNotes: '',
+  reasonForSelling: [] as string[], reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
+  askingPrice: '',
+  name: '', phone: '', email: '', company_url: '', consent: false,
+};
+type TradeInForm = typeof EMPTY_FORM;
+type Decoded = { year: string; make: string; model: string; trim: string };
+
+// A seller who leaves to take photos comes back to their answers. The draft
+// lives only in this browser (nothing reaches the database), never holds
+// contact details or consent (a phone can be shared), and is dropped on
+// submit, on "Start over", or after DRAFT_DAYS. Photos can't be kept, so a
+// returning seller resumes no later than the photo step.
+const DRAFT_KEY = 'tyfix-trade-in-draft';
+const DRAFT_DAYS = 14;
+const NOT_SAVED = new Set(['name', 'phone', 'email', 'consent', 'company_url']);
+
+type Draft = { savedAt: number; step: number; form: Partial<TradeInForm>; vinInput: string; detailsOpen: boolean; decoded: Decoded | null };
+
+function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+    if (!d || typeof d.savedAt !== 'number' || Date.now() - d.savedAt > DRAFT_DAYS * 86_400_000) { clearDraft(); return null; }
+    return d;
+  } catch { return null; }
+}
+function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked */ } }
+
+/** Saved values are only trusted where their type matches the empty form. */
+function mergeDraft(saved: Partial<TradeInForm> | undefined): TradeInForm {
+  const out: Record<string, unknown> = { ...EMPTY_FORM };
+  for (const [k, empty] of Object.entries(EMPTY_FORM)) {
+    const v = (saved as Record<string, unknown> | undefined)?.[k];
+    if (NOT_SAVED.has(k) || v === undefined) continue;
+    if (Array.isArray(empty) ? Array.isArray(v) && v.every(x => typeof x === 'string') : typeof v === typeof empty) out[k] = v;
+  }
+  return out as TradeInForm;
+}
+
 type PhotoStatus = 'waiting' | 'uploaded' | 'failed';
 type Issued = { submissionId: string; uploads: { path: string; token: string }[] };
 
@@ -69,19 +112,13 @@ export default function TradeInCalculator() {
   const [vinError, setVinError] = useState('');
   const [vinFailed, setVinFailed] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [decoded, setDecoded] = useState<{ year: string; make: string; model: string; trim: string } | null>(null);
+  const [decoded, setDecoded] = useState<Decoded | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+  const [resumed, setResumed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [form, setForm] = useState({
-    vin: '', year: '', make: '', model: '', trim: '', engine: '', mileage: '',
-    body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
-    title: '', loanPayoff: '', titleStatus: '', keys: '', runs: '', warningLights: [] as string[], warningLightsOther: '',
-    majorProblems: [] as string[], modifications: '', modificationDetails: '', carNotes: '',
-    reasonForSelling: [] as string[], reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
-    askingPrice: '',
-    name: '', phone: '', email: '', company_url: '', consent: false,
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const [photos, setPhotos] = useState<{ file: File; preview: string; status: PhotoStatus }[]>([]);
   const [preparing, setPreparing] = useState(false);
@@ -108,6 +145,35 @@ export default function TradeInCalculator() {
 
   // Free the preview images when the form goes away.
   useEffect(() => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.preview)), []);
+
+  // Restore after mount, not during render, so the server HTML and the
+  // first client render match.
+  useEffect(() => {
+    const d = readDraft();
+    if (d) {
+      setForm(mergeDraft(d.form));
+      setVinInput(typeof d.vinInput === 'string' ? d.vinInput : '');
+      setDetailsOpen(d.detailsOpen === true);
+      setDecoded(d.decoded && typeof d.decoded === 'object' ? d.decoded : null);
+      const at = Number.isInteger(d.step) ? Math.min(Math.max(d.step, 1), 5) : 1;
+      setStep(at);
+      setResumed(at > 1 || d.detailsOpen === true);
+    }
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady || submitted) return;
+    const saved = Object.fromEntries(Object.entries(form).filter(([k]) => !NOT_SAVED.has(k)));
+    const draft: Draft = { savedAt: Date.now(), step, form: saved, vinInput, detailsOpen, decoded };
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage full or blocked: the form still works */ }
+  }, [draftReady, submitted, form, step, vinInput, detailsOpen, decoded]);
+
+  const startOver = () => {
+    clearDraft();
+    setForm(EMPTY_FORM); setStep(1); setVinInput(''); setVinError(''); setVinFailed(false);
+    setDetailsOpen(false); setDecoded(null); setResumed(false);
+  };
 
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -288,6 +354,7 @@ export default function TradeInCalculator() {
     if (!res.ok) throw new Error();
     setFailedUploads(photosRef.current.length - uploaded);
     setRetryNeeded(false);
+    clearDraft();
     setSubmitted(true);
   };
 
@@ -334,6 +401,12 @@ export default function TradeInCalculator() {
         </div>
 
         <div className="p-8">
+          {resumed && !submitted && (
+            <div className="mb-6 flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+              <span>We kept your answers from last time on this device.</span>
+              <button onClick={startOver} className="font-bold text-primary cursor-pointer flex-shrink-0">Start over</button>
+            </div>
+          )}
           <AnimatePresence mode="wait">
             {submitted ? (
               <motion.div key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-10">
