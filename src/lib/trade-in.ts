@@ -44,6 +44,7 @@ export const VIN_CHECK = {
   confirmed: 'Decoded, confirmed by seller',
   edited: 'Decoded, edited by seller',
   typed: 'Not decoded, typed by seller',
+  none: 'No VIN, typed by seller',
 } as const;
 
 export type TradeInData = {
@@ -62,8 +63,10 @@ const inRange = (n: number | null, max: number) => (n !== null && n >= 1 && n <=
 export function validateTradeIn(body: Record<string, unknown>): { ok: true; data: TradeInData } | { ok: false; error: string } {
   const fail = (error: string) => ({ ok: false as const, error });
 
+  // The VIN is optional so a seller without it still sends the lead; one
+  // that is given must be a real 17-character VIN.
   const vin = cleanVin(body.vin);
-  if (!VIN_RE.test(vin)) return fail('Enter your 17-character VIN.');
+  if (vin && !VIN_RE.test(vin)) return fail('VINs are 17 letters and numbers (no I, O or Q). Fix it or leave it blank.');
 
   const year = text(body.year, 4);
   const make = text(body.make, 50);
@@ -73,7 +76,7 @@ export function validateTradeIn(body: Record<string, unknown>): { ok: true; data
   const mileage = inRange(parseDollars(body.mileage), 999_999);
   if (mileage === null) return fail('Enter the mileage.');
 
-  const vinCheck = oneOf(body.vinCheck, Object.values(VIN_CHECK)) || VIN_CHECK.typed;
+  const vinCheck = !vin ? VIN_CHECK.none : oneOf(body.vinCheck, [VIN_CHECK.confirmed, VIN_CHECK.edited, VIN_CHECK.typed]) || VIN_CHECK.typed;
 
   const title = oneOf(body.title, TITLE_OPTIONS);
   const titleStatus = oneOf(body.titleStatus, TITLE_STATUS_OPTIONS);
@@ -148,7 +151,7 @@ export function tradeInMessage(d: TradeInData, photoCount: number): string {
     '',
     'VEHICLE:',
     `${d.year} ${d.make} ${d.model} ${d.trim}`.trim(),
-    `VIN: ${d.vin} (${d.vinCheck})`,
+    d.vin ? `VIN: ${d.vin} (${d.vinCheck})` : 'VIN: Not given (ask for it)',
     `Mileage: ${d.mileage.toLocaleString('en-US')}`,
     '',
     'CAN WE BUY IT:',

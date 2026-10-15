@@ -155,10 +155,13 @@ export default function TradeInCalculator() {
     } finally { setVinLoading(false); }
   };
 
-  const typeDetails = () => {
+  // keepVin: the lookup failed but the VIN stands. Otherwise the seller has
+  // no VIN and goes on without one.
+  const typeDetails = (keepVin: boolean) => {
     setDecoded(null);
+    if (!keepVin) setVinInput('');
     setForm(p => ({
-      ...p, vin: cleanVin(vinInput), year: '', make: '', model: '', trim: '', engine: '',
+      ...p, vin: keepVin ? cleanVin(vinInput) : '', year: '', make: '', model: '', trim: '', engine: '',
       body_type: '', transmission: '', fuel_type: '', drivetrain: '', cylinders: '', doors: '',
     }));
     setVinError('');
@@ -168,6 +171,7 @@ export default function TradeInCalculator() {
   const changeVin = () => { setDetailsOpen(false); setDecoded(null); setVinFailed(false); setVinError(''); };
 
   const vinCheck = () => {
+    if (!form.vin) return VIN_CHECK.none;
     if (!decoded) return VIN_CHECK.typed;
     return (['year', 'make', 'model', 'trim'] as const).some(k => form[k] !== decoded[k]) ? VIN_CHECK.edited : VIN_CHECK.confirmed;
   };
@@ -356,7 +360,7 @@ export default function TradeInCalculator() {
                       {vinLoading ? 'Looking up…' : 'Look up my VIN'} <ArrowRight size={18} />
                     </button>
                     {vinFailed && (
-                      <button onClick={typeDetails} className="btn-outline w-full h-14">Enter details myself</button>
+                      <button onClick={() => typeDetails(true)} className="btn-outline w-full h-14">Enter details myself</button>
                     )}
                     <div className="flex items-center gap-3">
                       <div className="flex-1 border-t border-slate-200" />
@@ -365,17 +369,28 @@ export default function TradeInCalculator() {
                     </div>
                     <VinScannerButton onScan={(vin) => lookupVin(vin)} variant="public" className="w-full justify-center" />
                     <p className="text-[10px] text-slate-400 text-center">📱 Point your camera at the VIN plate for instant accuracy</p>
+                    <button onClick={() => typeDetails(false)} className="w-full text-center text-xs text-slate-500 underline underline-offset-2 py-2 cursor-pointer">
+                      Don&apos;t have your VIN handy? Enter your car&apos;s details instead
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200">
                       <div className="flex items-center gap-3 min-w-0">
                         <Car className="text-slate-400 flex-shrink-0" size={20} />
-                        <span className="font-mono text-sm tracking-wider text-slate-700 truncate">{form.vin}</span>
+                        {form.vin
+                          ? <span className="font-mono text-sm tracking-wider text-slate-700 truncate">{form.vin}</span>
+                          : <span className="text-sm text-slate-500">No VIN</span>}
                       </div>
-                      <button onClick={changeVin} className="text-primary text-sm font-bold cursor-pointer flex-shrink-0">Change</button>
+                      <button onClick={changeVin} className="text-primary text-sm font-bold cursor-pointer flex-shrink-0">{form.vin ? 'Change' : 'Add VIN'}</button>
                     </div>
-                    <p className="text-slate-500 text-sm">{decoded ? "We looked up your VIN. Check these and fix anything that's wrong." : "Enter your car's details."}</p>
+                    {form.vin ? (
+                      <p className="text-slate-500 text-sm">{decoded ? "We looked up your VIN. Check these and fix anything that's wrong." : "Enter your car's details."}</p>
+                    ) : (
+                      <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+                        A VIN gets you a more accurate offer. If you can find it, <button onClick={changeVin} className="font-bold underline underline-offset-2 cursor-pointer">add it here</button>. Otherwise, enter your car&apos;s details below.
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label>Year *</Label>

@@ -60,9 +60,11 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   the public legal pages carriers check at number registration (added 2026-09-16).
 - **Trade-in form (2026-10-13).** Built to find motivated sellers. It asks for motivation (asking
   price, reason, timeline, other offers) and buyability (title, title status, keys, runs, warning
-  lights, major problems). The VIN is required, 17 characters with no I, O or Q; after a decode the
-  seller confirms or edits the details, and when the decode fails they type them, with the VIN
-  still required. The lead's `vinCheck` says which happened. Every rule lives in
+  lights, major problems). The VIN is encouraged, not required (2026-10-15, for fewer drop-offs): a
+  seller can skip it and type year, make and model, with a note that a VIN gets a more accurate
+  offer. A VIN that is given must be 17 characters with no I, O or Q. After a decode the seller
+  confirms or edits the details; when the decode fails they type them. The lead's `vinCheck` says
+  which happened, including "No VIN, typed by seller". Every rule lives in
   `src/lib/trade-in.ts` through `validateTradeIn()`, which the route trusts and the form does not
   replace. Option values are the labels shown, and the server rejects anything outside them. The
   asking price rides in `vehicle_of_interest` (`Trade-In: 2015 Honda Civic · asks $3,000`), so the

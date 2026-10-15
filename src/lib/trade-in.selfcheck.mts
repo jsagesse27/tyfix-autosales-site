@@ -79,8 +79,9 @@ assert.equal(d.loanPayoff, 1500);
 assert.equal(d.otherOfferAmount, 2200);
 assert.equal(d.majorProblems, 'None');
 
-rejects({ vin: '1HGCM82633A00435' }, 'Enter your 17-character VIN.');
-rejects({ vin: '1HGCM82633A0O4352' }, 'Enter your 17-character VIN.');
+const BAD_VIN = 'VINs are 17 letters and numbers (no I, O or Q). Fix it or leave it blank.';
+rejects({ vin: '1HGCM82633A00435' }, BAD_VIN);
+rejects({ vin: '1HGCM82633A0O4352' }, BAD_VIN);
 rejects({ askingPrice: undefined }, 'Enter the dollar amount you want for the car.');
 rejects({ askingPrice: 'make me an offer' }, 'Enter the dollar amount you want for the car.');
 rejects({ askingPrice: '0' }, 'Enter the dollar amount you want for the car.');
@@ -97,6 +98,12 @@ assert.equal(noOffers.otherOfferFrom, '');
 assert.equal(noOffers.otherOfferAmount, null);
 assert.equal(ok({ ...valid(), vinCheck: 'trust me' }).vinCheck, VIN_CHECK.typed);
 assert.equal(ok({ ...valid(), vinCheck: VIN_CHECK.edited }).vinCheck, VIN_CHECK.edited);
+// No VIN is allowed, and the lead says so whatever the browser claimed.
+const noVin = ok({ ...valid(), vin: '', vinCheck: VIN_CHECK.confirmed });
+assert.equal(noVin.vin, '');
+assert.equal(noVin.vinCheck, VIN_CHECK.none);
+assert.ok(tradeInMessage(noVin, 0).includes('VIN: Not given'));
+assert.equal(ok({ ...valid(), vin: '1HGCM82633A004352', vinCheck: VIN_CHECK.none }).vinCheck, VIN_CHECK.typed);
 
 assert.ok(tradeInMessage(d, 0).startsWith('SELLER:\nAsking: $3,000'));
 assert.ok(tradeInSubject(d).endsWith('· asks $3,000'));
@@ -105,9 +112,8 @@ assert.ok(tradeInSubject(d).endsWith('· asks $3,000'));
 assert.ok(route.includes('validateTradeIn('), 'api/trade-in must validate with validateTradeIn()');
 assert.ok(route.includes('consent !== true'), 'api/trade-in lost its consent guard');
 
-// The form can't skip the VIN, and nothing promises a quote the seller never sees.
+// Nothing promises a quote the seller never sees.
 const form = readFileSync(join(import.meta.dirname, '../components/public/TradeInCalculator.tsx'), 'utf8');
-assert.ok(!form.includes('Enter Manually'), 'the VIN must not be skippable');
 assert.ok(!form.includes('Instant Quote'), 'the form still promises an instant quote');
 const page = readFileSync(join(import.meta.dirname, '../app/trade-in/page.tsx'), 'utf8');
 assert.ok(!/lowball/i.test(page), 'the trade-in page still promises no lowball quotes');
