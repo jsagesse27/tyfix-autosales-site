@@ -611,7 +611,7 @@ export default function TradeInCalculator() {
                 </button>
                 {photoNote && <p className="text-[11px] text-slate-400 italic">{photoNote}</p>}
                 {!photos.length && (
-                  <p className="text-sm text-slate-500 rounded-xl bg-slate-50 border border-slate-200 p-4">At the car now? Tap <strong>Add photos</strong> and use your camera. If not, come back and finish this once you have photos.</p>
+                  <p className="text-sm text-slate-500 rounded-xl bg-slate-50 border border-slate-200 p-4">At the car now? Tap <strong>Add photos</strong> and use your camera. If not, go take them and come back. <strong>Your answers are saved on this device</strong>, so you&apos;ll pick up right here.</p>
                 )}
                 <div className="flex gap-4 pt-2">
                   <button onClick={prev} className="btn-outline flex-1 h-14"><ArrowLeft size={18} /> Back</button>
