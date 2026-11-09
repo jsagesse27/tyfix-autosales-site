@@ -32,6 +32,8 @@ const PRICE_MODES: { value: string; label: string; kind: PriceChange['kind']; si
   { value: 'up%', label: 'Raise by %', kind: 'percent', sign: 1 },
 ];
 
+const NOT_SAVED = 'Not saved: you may be signed out. Refresh and sign in, then try again.';
+
 const name = (v: Vehicle) => `${v.year} ${v.make} ${v.model}${v.stock_number ? ` (${v.stock_number})` : ''}`;
 
 type Props = {
@@ -74,15 +76,16 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
   const applyPrice = async () => {
     setWorking(true);
     const now = new Date().toISOString();
-    // One update per car: each car's new price is different.
+    // One update per car: each car's new price is different. `.select('id')`
+    // because row security blocks a signed-out write with no error, just 0 rows.
     const results = await Promise.all(changes.map(({ v, after }) =>
-      supabase.from('vehicles').update({ price: after, updated_at: now }).eq('id', v.id)
-        .then(({ error }) => ({ v, error }))));
+      supabase.from('vehicles').update({ price: after, updated_at: now }).eq('id', v.id).select('id')
+        .then(({ data, error }) => ({ v, error: error?.message ?? (data?.length ? null : NOT_SAVED) }))));
     const failed = results.filter((r) => r.error);
     const saved = results.filter((r) => !r.error).map((r) => r.v);
     const lines = [
       saved.length ? `✅ New price saved on ${saved.length} car${saved.length === 1 ? '' : 's'}.` : '',
-      ...failed.map((r) => `❌ ${name(r.v)}: ${r.error!.message}`),
+      ...failed.map((r) => `❌ ${name(r.v)}: ${r.error}`),
       skippedLine ? `⚠️ ${skippedLine}` : '',
     ];
 
@@ -118,24 +121,28 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
   const applyStatus = async (status: 'active' | 'hidden') => {
     if (!editable.length) return finish([`⚠️ ${skippedLine}`]);
     setWorking(true);
-    const { error } = await supabase.from('vehicles')
+    const { data, error } = await supabase.from('vehicles')
       .update({ listing_status: status, updated_at: new Date().toISOString() })
-      .in('id', editable.map((v) => v.id));
+      .in('id', editable.map((v) => v.id))
+      .select('id');
+    const n = data?.length ?? 0;
     await finish([
       error ? `❌ Status not changed: ${error.message}`
-        : `✅ ${editable.length} car${editable.length === 1 ? '' : 's'} set to ${status === 'active' ? 'Active' : 'Hidden'}.`,
+        : `${n === editable.length ? '✅' : '⚠️'} ${n} of ${editable.length} car${editable.length === 1 ? '' : 's'} set to ${status === 'active' ? 'Active' : 'Hidden'}.${n < editable.length ? ` ${NOT_SAVED}` : ''}`,
       skippedLine ? `⚠️ ${skippedLine}` : '',
     ]);
   };
 
   const applyLabel = async () => {
     setWorking(true);
-    const { error } = await supabase.from('vehicles')
+    const { data, error } = await supabase.from('vehicles')
       .update({ featured_label: label || null, updated_at: new Date().toISOString() })
-      .in('id', selected.map((v) => v.id));
+      .in('id', selected.map((v) => v.id))
+      .select('id');
+    const n = data?.length ?? 0;
     await finish([
       error ? `❌ Label not changed: ${error.message}`
-        : `✅ ${label ? `Label "${label}"` : 'Label removed'} on ${selected.length} car${selected.length === 1 ? '' : 's'}.`,
+        : `${n === selected.length ? '✅' : '⚠️'} ${label ? `Label "${label}"` : 'Label removed'} on ${n} of ${selected.length} car${selected.length === 1 ? '' : 's'}.${n < selected.length ? ` ${NOT_SAVED}` : ''}`,
     ]);
   };
 
