@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check:consent": "node --experimental-strip-types --no-warnings src/lib/consent.selfcheck.mts",
-    "check:trade-in": "node --experimental-strip-types --no-warnings src/lib/trade-in.selfcheck.mts"
+    "check:trade-in": "node --experimental-strip-types --no-warnings src/lib/trade-in.selfcheck.mts",
+    "check:bulk-price": "node --experimental-strip-types --no-warnings src/lib/bulk-price.selfcheck.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.54",

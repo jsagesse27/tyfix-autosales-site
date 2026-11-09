@@ -16,6 +16,42 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'nov-9-2026',
+    date: 'November 9, 2026',
+    target: 'Executive Leadership',
+    title: 'Faster Car Entry, Bulk Price Changes and a To List View',
+    summary: 'Recording a car you just bought now asks for less, and you can change the price, status or label on a whole group of cars in one go. A new To list view shows every car you own that still needs a price or photos before it can go on the site.',
+    sections: [
+      {
+        title: '1. Recording a Car',
+        items: [
+          {
+            action: 'Shorter purchase card: Took Title On Hand, Title Status, What\'s Needed, Repair Estimate, Notes and Seller\'s Fee off the purchase card. Extra Fees and Seller\'s Fee are now one box called Fees.',
+            explanation: 'Those six boxes were left empty on most cars, so they were slowing you down for nothing. What\'s left is whose car it is, the date, where you bought it, what you paid and the fees. Put auction fees, transport and anything else on top of the price in Fees, and Total Into Car on your sheet adds it in like before.'
+          },
+          {
+            action: 'Nothing old was deleted: Cars that already have a title status, notes or a seller\'s fee keep them, in the system and on your sheet.',
+            explanation: 'When you open one of those cars, the old details show in grey under the purchase card so you can still see them. Saving the car does not erase them.'
+          }
+        ]
+      },
+      {
+        title: '2. The Inventory List',
+        items: [
+          {
+            action: 'To list view: Added a To list option to the status filter, with a count of how many cars are in it.',
+            explanation: 'It shows every hidden car that has no asking price or no photos yet. Those are the cars you bought that are still waiting to go on the site.'
+          },
+          {
+            action: 'Bulk changes: Tick the box next to each car, or Select all, and a bar appears at the bottom with Price, Status and Label.',
+            explanation: 'Price can set an exact number or raise or lower by dollars or by a percent, and it shows every car\'s old and new price before you confirm. New prices go to the Asking Price column on your sheet and to the website. Status switches cars between Active and Hidden. Sold cars are left alone and named, because each sale needs its own price.'
+          }
+        ]
+      }
+    ],
+    conclusion: null
+  },
+  {
     id: 'sep-3-2026',
     date: 'September 3, 2026',
     target: 'Executive Leadership',

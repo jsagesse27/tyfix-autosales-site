@@ -86,6 +86,16 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   so abandoned uploads stay. Rules live in `src/lib/trade-in-photos.ts` and `src/lib/trade-in.ts`;
   run `npm run check:trade-in` after touching either. Trade-ins save `lead_type: 'trade-in'` and
   `contact_consent: true`.
+- **Inventory list: To list and bulk edit (2026-11-09).** The status filter has a **To list**
+  option: hidden cars with no price or no photos, with a count. Row checkboxes plus "Select all
+  shown" (the filtered list; the selection clears when the filter or search changes) open
+  `BulkEditBar.tsx`, sticky at the bottom of the content column. **Price** (set, raise or lower by
+  dollars or percent, preview of every before → after) saves one update per car, then posts the
+  changed cars that have a stock number to `/api/sheet/intake`, so the sheet's Asking Price
+  follows; a stock number not yet on the sheet gets appended, exactly as a single-car save does.
+  **Status** is Active or Hidden only. Price and status skip sold cars and name them. **Label**
+  sets `featured_label` on every selected car. Every action clears the `vehicles` cache. The price
+  math lives in `src/lib/bulk-price.ts`; run `npm run check:bulk-price` after touching it.
 - Design reference: `design-system/tyfix-auto-sales/MASTER.md`.
 
 ## Environment variables
@@ -119,6 +129,16 @@ admin (`/admin/inventory/new`, `AcquisitionStep.tsx`) is what creates both the
 Supabase row and the intake-sheet row, so nobody types into the sheet to add a
 car. The vehicle is saved `hidden`: it is a car the dealership owns, not yet a
 car the public should see.
+
+**Trimmed purchase card (2026-11-09).** `PurchaseFields.tsx` (Step 1, the edit
+page and the batch grid) shows owner, date, source, purchase price, **Fees**
+and stock # only. Title on hand, title status, what's needed, repair estimate,
+notes and seller's fee came off the form: each was filled on under a quarter
+of 208 sheet rows. Fees writes `extra_fees`, which Total Into Car already sums.
+The six columns **stay** in the database and on the sheet, and the save payload
+**omits** them rather than sending `null`, so editing an old car never wipes
+what Ty recorded. The edit page shows any old values as one grey read-only line
+(`legacy` state, kept out of `form` so `...form` cannot carry them).
 
 `POST /api/sheet/intake` takes `{ vehicleIds: string[] }` and nothing else. It
 re-reads every value from Supabase server-side, so nothing the browser claims

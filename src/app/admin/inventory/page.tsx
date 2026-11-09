@@ -9,7 +9,12 @@ import { formatPrice, formatMileage, getOptimizedImageUrl } from '@/lib/utils';
 import type { Vehicle } from '@/lib/types';
 import BillOfSaleModal from '@/components/admin/BillOfSaleModal';
 import { Money } from '@/components/admin/PurchaseFields';
+import BulkEditBar from '@/components/admin/BulkEditBar';
 import { clearCacheByKey } from '../actions';
+
+/** Bought but not ready for the site: hidden, and missing a price or photos. */
+const needsListing = (v: Vehicle) =>
+  v.listing_status === 'hidden' && (!v.price || (v.photos?.length ?? 0) === 0);
 
 export default function AdminInventoryPage() {
   const router = useRouter();
@@ -23,6 +28,7 @@ export default function AdminInventoryPage() {
   const [soldPrice, setSoldPrice] = useState(0);
   const [markingSold, setMarkingSold] = useState(false);
   const [sheetStatus, setSheetStatus] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const supabase = createClient();
 
@@ -45,9 +51,15 @@ export default function AdminInventoryPage() {
   };
 
   useEffect(() => { loadVehicles(); }, []);
+  // A selection only means something against the list it was made on.
+  useEffect(() => { setSelectedIds(new Set()); }, [statusFilter, search]);
+
+  const toListCount = vehicles.filter(needsListing).length;
 
   const filtered = vehicles.filter((v) => {
-    if (statusFilter !== 'all' && v.listing_status !== statusFilter) return false;
+    if (statusFilter === 'to-list') {
+      if (!needsListing(v)) return false;
+    } else if (statusFilter !== 'all' && v.listing_status !== statusFilter) return false;
     if (search) {
       const q = search.toLowerCase();
       const match = `${v.year} ${v.make} ${v.model} ${v.vin || ''} ${v.stock_number || ''}`.toLowerCase();
@@ -55,6 +67,15 @@ export default function AdminInventoryPage() {
     }
     return true;
   });
+
+  const selected = filtered.filter((v) => selectedIds.has(v.id));
+  const allSelected = filtered.length > 0 && selected.length === filtered.length;
+  const toggle = (id: string) => setSelectedIds((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const toggleAll = () => setSelectedIds(allSelected ? new Set() : new Set(filtered.map((v) => v.id)));
 
   const updateStatus = async (id: string, status: string) => {
     await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', id);
@@ -151,6 +172,7 @@ export default function AdminInventoryPage() {
             <option value="active">Active</option>
             <option value="sold">Sold</option>
             <option value="hidden">Hidden</option>
+            <option value="to-list">To list ({toListCount})</option>
           </select>
         </div>
         <div className="flex gap-2 whitespace-nowrap">
@@ -170,8 +192,18 @@ export default function AdminInventoryPage() {
         </div>
       )}
 
+      {statusFilter === 'to-list' && (
+        <p className="text-sm text-gray-500 -mt-3">Bought cars still hidden from the site because they have no asking price or no photos.</p>
+      )}
+
       {/* Vehicle List */}
       <div className="admin-card !p-0 overflow-hidden">
+        {!loading && filtered.length > 0 && (
+          <label className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 text-sm text-gray-600 cursor-pointer select-none">
+            <input type="checkbox" className="w-4 h-4 accent-primary" checked={allSelected} onChange={toggleAll} />
+            Select all {filtered.length} shown
+          </label>
+        )}
         {loading ? (
           <div className="p-12 text-center text-gray-400">Loading inventory...</div>
         ) : filtered.length === 0 ? (
@@ -196,6 +228,13 @@ export default function AdminInventoryPage() {
                   <tr key={v.id} className="block md:table-row bg-white md:bg-transparent hover:bg-gray-50/50 border md:border-0 rounded-xl mb-4 md:mb-0 shadow-sm md:shadow-none p-4 md:p-0">
                     <td className="block md:table-cell p-0 md:p-3 pb-3 md:pb-0 mb-3 md:mb-0 border-b border-gray-50 md:border-0">
                       <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          className="w-5 h-5 md:w-4 md:h-4 shrink-0 accent-primary"
+                          checked={selectedIds.has(v.id)}
+                          onChange={() => toggle(v.id)}
+                          aria-label={`Select ${v.year} ${v.make} ${v.model}`}
+                        />
                         {v.photos && v.photos.length > 0 ? (
                           <img src={getOptimizedImageUrl(v.photos.sort((a, b) => a.sort_order - b.sort_order)[0].public_url)} alt="" className="w-14 h-10 rounded-md object-cover" />
                         ) : (
@@ -262,6 +301,14 @@ export default function AdminInventoryPage() {
           </div>
         )}
       </div>
+
+      {selected.length > 0 && (
+        <BulkEditBar
+          selected={selected}
+          onClear={() => setSelectedIds(new Set())}
+          onDone={(message) => { setSheetStatus(message); setSelectedIds(new Set()); loadVehicles(); }}
+        />
+      )}
 
       <p className="text-xs text-gray-400 text-center">{filtered.length} vehicle{filtered.length !== 1 ? 's' : ''}</p>
       

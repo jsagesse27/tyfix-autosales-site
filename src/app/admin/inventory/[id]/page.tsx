@@ -11,7 +11,7 @@ import {
   YEARS, MAKES, BODY_TYPES, TRANSMISSIONS, FUEL_TYPES,
   DRIVETRAINS, CYLINDERS, EXTERIOR_COLORS, INTERIOR_COLORS,
   DOORS, FEATURED_LABELS, LISTING_STATUSES,
-  DEFAULT_LISTING_STATUS, ACQUISITION_SOURCES, TITLE_STATUSES,
+  DEFAULT_LISTING_STATUS, ACQUISITION_SOURCES,
   VEHICLE_OWNERS, DEFAULT_VEHICLE_OWNER
 } from '@/lib/constants';
 import { generateVehicleSlug } from '@/lib/slug';
@@ -69,9 +69,7 @@ interface BatchRow {
   // Strings throughout because these are raw <input> values; handleBatchSave
   // is the one place they become numbers, dates and booleans.
   purchase_date: string; acquisition_source: string; purchase_price: string;
-  title_on_hand: string; title_status: string; whats_needed: string;
-  repair_cost_est: string; extra_fees: string; sellers_fee: string;
-  intake_notes: string;
+  extra_fees: string;
   owner: string;
 }
 
@@ -83,8 +81,7 @@ const emptyBatchRow = (): BatchRow => ({
   listing_status: 'active', engine: '', cylinders: '',
   doors: '4', condition_notes: '',
   purchase_date: '', acquisition_source: '', purchase_price: '',
-  title_on_hand: '', title_status: '', whats_needed: '',
-  repair_cost_est: '', extra_fees: '', sellers_fee: '', intake_notes: '',
+  extra_fees: '',
   owner: DEFAULT_VEHICLE_OWNER,
 });
 
@@ -255,15 +252,18 @@ export default function EditVehiclePage() {
     inspection_status: 'pass' as string | null, history_report_url: '',
     listing_status: 'active', featured_label: '',
     sort_order: 0,
-    // Acquisition. title_on_hand is '' | 'yes' | 'no' in the UI because
-    // "not known yet" is a real answer and a checkbox cannot say it.
+    // Acquisition. Only what the trimmed purchase card shows. Old title,
+    // notes, repair and seller's-fee values live in `legacy` instead, so the
+    // save payload (built from ...form) can never send or null them.
     purchase_date: '', acquisition_source: '', purchase_price: 0,
-    title_on_hand: '', title_status: '', whats_needed: '',
-    repair_cost_est: 0, extra_fees: 0, sellers_fee: 0, intake_notes: '',
+    extra_fees: 0,
     owner: DEFAULT_VEHICLE_OWNER,
     // The sale. Shown only once the car is marked sold.
     sold_price: 0, sold_date: '', sold_to: '',
   });
+
+  /** Old purchase-card values on this car, shown read-only on the edit page. */
+  const [legacy, setLegacy] = useState('');
 
   /** Set once the new vehicle exists, so a retry updates instead of inserting. */
   const [newVehicleId, setNewVehicleId] = useState<string | null>(null);
@@ -444,18 +444,20 @@ export default function EditVehiclePage() {
         purchase_date: v.purchase_date || '',
         acquisition_source: v.acquisition_source || '',
         purchase_price: v.purchase_price || 0,
-        title_on_hand: v.title_on_hand === null ? '' : v.title_on_hand ? 'yes' : 'no',
-        title_status: v.title_status || '',
-        whats_needed: v.whats_needed || '',
-        repair_cost_est: v.repair_cost_est || 0,
         extra_fees: v.extra_fees || 0,
-        sellers_fee: v.sellers_fee || 0,
-        intake_notes: v.intake_notes || '',
         owner: v.owner || DEFAULT_VEHICLE_OWNER,
         sold_price: v.sold_price || 0,
         sold_date: v.sold_date || '',
         sold_to: v.sold_to || '',
       });
+      setLegacy([
+        v.title_on_hand !== null && `Title on hand: ${v.title_on_hand ? 'Yes' : 'No'}`,
+        v.title_status && `Title status: ${v.title_status}`,
+        v.whats_needed && `Needs: ${v.whats_needed}`,
+        v.repair_cost_est && `Repair est.: $${v.repair_cost_est.toLocaleString()}`,
+        v.sellers_fee && `Seller's fee: $${v.sellers_fee.toLocaleString()}`,
+        v.intake_notes && `Notes: ${v.intake_notes}`,
+      ].filter(Boolean).join(' · '));
       setPhotos(v.photos?.sort((a, b) => a.sort_order - b.sort_order) || []);
     }
   };
@@ -539,13 +541,10 @@ export default function EditVehiclePage() {
       purchase_date: form.purchase_date || null,
       acquisition_source: form.acquisition_source.trim() || null,
       purchase_price: form.purchase_price || null,
-      title_on_hand: form.title_on_hand === '' ? null : form.title_on_hand === 'yes',
-      title_status: form.title_status || null,
-      whats_needed: form.whats_needed.trim() || null,
-      repair_cost_est: form.repair_cost_est || null,
       extra_fees: form.extra_fees || null,
-      sellers_fee: form.sellers_fee || null,
-      intake_notes: form.intake_notes.trim() || null,
+      // title_on_hand, title_status, whats_needed, repair_cost_est,
+      // sellers_fee and intake_notes are left out on purpose, never nulled:
+      // editing an old car must not wipe what Ty recorded.
       owner: form.owner,
       sold_price: form.sold_price || null,
       sold_date: form.sold_date || null,
@@ -674,13 +673,7 @@ export default function EditVehiclePage() {
         purchase_date: r.purchase_date || null,
         acquisition_source: r.acquisition_source.trim() || null,
         purchase_price: parseInt(r.purchase_price) || null,
-        title_on_hand: r.title_on_hand === '' ? null : r.title_on_hand === 'yes',
-        title_status: r.title_status || null,
-        whats_needed: r.whats_needed.trim() || null,
-        repair_cost_est: parseInt(r.repair_cost_est) || null,
         extra_fees: parseInt(r.extra_fees) || null,
-        sellers_fee: parseInt(r.sellers_fee) || null,
-        intake_notes: r.intake_notes.trim() || null,
         owner: r.owner,
         stock_number: newStockNumber,
         listing_status: r.listing_status,
@@ -1024,13 +1017,7 @@ export default function EditVehiclePage() {
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Bought</th>
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Source</th>
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Paid $</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Title?</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Title Status</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Needs</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Repair $</th>
                   <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Fees $</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Seller $</th>
-                  <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Intake Notes</th>
                   <th className="py-2 px-2"></th>
                 </tr>
               </thead>
@@ -1155,32 +1142,7 @@ export default function EditVehiclePage() {
                       <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.purchase_price} onChange={(e) => updateBatchRow(row.id, 'purchase_price', e.target.value)} placeholder="0" />
                     </td>
                     <td className="py-1 px-1 bg-amber-50/40">
-                      <select className="input-field !py-1.5 text-xs w-20" value={row.title_on_hand} onChange={(e) => updateBatchRow(row.id, 'title_on_hand', e.target.value)}>
-                        <option value="">—</option>
-                        <option value="yes">Yes</option>
-                        <option value="no">No</option>
-                      </select>
-                    </td>
-                    <td className="py-1 px-1 bg-amber-50/40">
-                      <select className="input-field !py-1.5 text-xs w-32" value={row.title_status} onChange={(e) => updateBatchRow(row.id, 'title_status', e.target.value)}>
-                        <option value="">—</option>
-                        {TITLE_STATUSES.map((t) => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </td>
-                    <td className="py-1 px-1 bg-amber-50/40">
-                      <input className="input-field !py-1.5 text-xs w-32" value={row.whats_needed} onChange={(e) => updateBatchRow(row.id, 'whats_needed', e.target.value)} placeholder="brakes" />
-                    </td>
-                    <td className="py-1 px-1 bg-amber-50/40">
-                      <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.repair_cost_est} onChange={(e) => updateBatchRow(row.id, 'repair_cost_est', e.target.value)} placeholder="0" />
-                    </td>
-                    <td className="py-1 px-1 bg-amber-50/40">
                       <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.extra_fees} onChange={(e) => updateBatchRow(row.id, 'extra_fees', e.target.value)} placeholder="0" />
-                    </td>
-                    <td className="py-1 px-1 bg-amber-50/40">
-                      <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.sellers_fee} onChange={(e) => updateBatchRow(row.id, 'sellers_fee', e.target.value)} placeholder="0" />
-                    </td>
-                    <td className="py-1 px-1 bg-amber-50/40">
-                      <input className="input-field !py-1.5 text-xs w-40" value={row.intake_notes} onChange={(e) => updateBatchRow(row.id, 'intake_notes', e.target.value)} placeholder="—" />
                     </td>
                     <td className="py-1 px-1">
                       <button onClick={() => { setBatchRows((prev) => prev.filter((r) => r.id !== row.id)); setBatchFiles((prev) => { const n = {...prev}; delete n[row.id]; return n; }); }} className="text-gray-300 hover:text-red-500 p-1">
@@ -1356,7 +1318,11 @@ export default function EditVehiclePage() {
         onChange={u}
         title="Acquisition"
         hint="Fill in what you know. Saving writes these to the intake sheet."
-      />
+      >
+        {legacy && (
+          <p className="mt-4 text-xs text-gray-400">Recorded earlier, kept as is: {legacy}</p>
+        )}
+      </PurchaseFields>
 
       {form.listing_status === 'sold' && <SaleFields form={form} onChange={u} />}
 
