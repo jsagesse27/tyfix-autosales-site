@@ -11,7 +11,7 @@ related_targets: ["src/app/admin/page.tsx","src/app/admin/inventory/page.tsx","s
 
 **Job:** Home answers "how's the month, what needs me today" in ten seconds; Quick Buy records a purchase in about half a minute; bulk edit changes many cars at once.
 
-**Path:** design pass in Google AI Studio from `JOVIS/outputs/tyfix-autosales/2026-11-09-admin-prototype-design-brief-ai-studio.md` (Suave's call, 2026-11-09), approved there, then ported here in Phase 2. Build path code-led.
+**Path:** code-led, built in Phase 2 straight from the design brief `JOVIS/outputs/tyfix-autosales/2026-11-09-admin-prototype-design-brief-ai-studio.md` and this contract (Suave, 2026-11-09). A Gemini prototype was made and set aside so its flaws are not copied; it is not a reference for the build.
 
 **Unresolved:** where Home's profit trend reads from before the Phase 3 car ledger exists; web font vs system Helvetica stack on Android.
 
