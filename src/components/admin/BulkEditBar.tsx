@@ -150,8 +150,11 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
   );
 
   return (
-    <div className="sticky bottom-0 z-10 -mx-1 pb-[env(safe-area-inset-bottom)]">
-      <div className="admin-card !p-3 shadow-lg border border-gray-200 space-y-3">
+    // Fixed, not sticky: <main> has overflow-y-auto but the window does the
+    // scrolling, so sticky would pin to main and sit below the last row.
+    // lg:left-64 clears the desktop sidebar (w-64 in admin/layout.tsx).
+    <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-20 p-3 lg:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="admin-card !p-3 shadow-lg border border-gray-200 space-y-3 max-w-3xl mx-auto">
         {panel === 'price' && (
           <div className="space-y-3">
             <div className="flex gap-2">

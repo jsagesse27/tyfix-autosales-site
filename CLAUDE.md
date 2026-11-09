@@ -89,7 +89,8 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
 - **Inventory list: To list and bulk edit (2026-11-09).** The status filter has a **To list**
   option: hidden cars with no price or no photos, with a count. Row checkboxes plus "Select all
   shown" (the filtered list; the selection clears when the filter or search changes) open
-  `BulkEditBar.tsx`, sticky at the bottom of the content column. **Price** (set, raise or lower by
+  `BulkEditBar.tsx`, fixed to the bottom of the screen right of the sidebar (`fixed`, not
+  `sticky`: `<main>` is `overflow-y-auto` but the window scrolls, so sticky would pin to `main`). **Price** (set, raise or lower by
   dollars or percent, preview of every before → after) saves one update per car, then posts the
   changed cars that have a stock number to `/api/sheet/intake`, so the sheet's Asking Price
   follows; a stock number not yet on the sheet gets appended, exactly as a single-car save does.

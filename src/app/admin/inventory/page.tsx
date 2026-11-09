@@ -310,7 +310,8 @@ export default function AdminInventoryPage() {
         />
       )}
 
-      <p className="text-xs text-gray-400 text-center">{filtered.length} vehicle{filtered.length !== 1 ? 's' : ''}</p>
+      {/* Room under the last row so the fixed bulk bar never covers it. */}
+      <p className={`text-xs text-gray-400 text-center ${selected.length > 0 ? 'pb-72' : ''}`}>{filtered.length} vehicle{filtered.length !== 1 ? 's' : ''}</p>
       
       {soldPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
