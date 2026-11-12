@@ -12,6 +12,7 @@ import { addDaysKey, parseTime12 } from '@/lib/ny-time';
 import { needsListing } from '@/lib/listing';
 import { saveHomePrefs } from '@/app/admin/home-actions';
 import Bullet from '@/components/admin/Bullet';
+import AlertsToggle from '@/components/admin/AlertsToggle';
 import { usd } from './money';
 import ProfitTrend from './ProfitTrend';
 import LotLine from './LotLine';
@@ -330,6 +331,8 @@ export default function HomeDashboard({
           )}
         </Tile>
       </div>
+
+      <AlertsToggle compact />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

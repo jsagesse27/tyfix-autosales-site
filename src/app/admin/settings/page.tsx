@@ -6,6 +6,7 @@ import { Save, CheckCircle2 } from 'lucide-react';
 import { clearCacheByKey, setAdminPin } from '../actions';
 import type { SiteSettings } from '@/lib/types';
 import SignaturePad from '@/components/admin/SignaturePad';
+import AlertsToggle from '@/components/admin/AlertsToggle';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
@@ -74,6 +75,9 @@ export default function AdminSettingsPage() {
           <CheckCircle2 size={18} /> All settings synchronized successfully. Cache has been revalidated.
         </div>
       )}
+
+      {/* Push alerts: per device, saved at once (not part of Save All). */}
+      <AlertsToggle />
 
       {/* SECTION 1: BUSINESS PROFILE */}
       <div className="space-y-4">

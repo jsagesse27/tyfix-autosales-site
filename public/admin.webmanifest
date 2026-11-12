@@ -4,7 +4,7 @@
   "description": "TyFix Auto Sales back office",
   "id": "/admin",
   "start_url": "/admin",
-  "scope": "/admin/",
+  "scope": "/admin",
   "display": "standalone",
   "background_color": "#F2F2EF",
   "theme_color": "#111111",
