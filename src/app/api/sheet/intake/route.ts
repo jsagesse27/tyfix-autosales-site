@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth-guard';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { syncIntakeRows, type IntakeVehicle } from '@/lib/intake-sheet';
@@ -73,6 +74,8 @@ export async function POST(req: Request) {
       owner: VEHICLE_OWNERS.find((o) => o.value === v.owner)?.label ?? null,
     }));
     const result = await syncIntakeRows(vehicles);
+    // Home's money reads the sheet through a 5-minute cache; never serve it stale after a write.
+    revalidateTag('ledger', { expire: 0 });
     return NextResponse.json(result);
   } catch (err) {
     // The message names the missing credential rather than a generic failure,

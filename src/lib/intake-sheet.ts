@@ -77,7 +77,8 @@ export function columnLetter(index: number): string {
   return letters;
 }
 
-async function readGrid(): Promise<string[][]> {
+/** The whole tab as formatted text, header row first. Home's ledger reads it too. */
+export async function readGrid(): Promise<string[][]> {
   const auth = client();
   const url = `${API}/${SHEET_ID}/values/${encodeURIComponent(SHEET_NAME)}`;
   const res = await auth.fetch<{ values?: string[][] }>(url);

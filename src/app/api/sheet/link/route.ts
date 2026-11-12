@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { requireAdmin } from '@/lib/auth-guard';
 import { linkStockNumber } from '@/lib/intake-sheet';
 
@@ -36,6 +37,8 @@ export async function POST(req: Request) {
 
   try {
     const result = await linkStockNumber(row, stockNumber);
+    // Home's money reads the sheet through a 5-minute cache; never serve it stale after a write.
+    revalidateTag('ledger', { expire: 0 });
     if (!result.ok) {
       return NextResponse.json({ error: result.reason }, { status: 409 });
     }
