@@ -39,6 +39,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       .from('leads')
       .select('id', { count: 'exact', head: true })
       .not('status', 'in', '(lost,closed)')
+      .or('lead_type.is.null,lead_type.neq.subscriber')
       .lt('next_follow_up_at', nyEndOfDay(new Date()).toISOString())
       .then(({ count, error }) => {
         if (live) setLeadsBadge(error ? 0 : count ?? 0);

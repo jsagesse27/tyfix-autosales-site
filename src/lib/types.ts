@@ -71,7 +71,7 @@ export interface Lead {
   message: string | null;
   vehicle_of_interest: string;
   status: AnyLeadStatus;
-  lead_type: 'inquiry' | 'trade-in' | 'autoconnect' | 'chatbot';
+  lead_type: 'inquiry' | 'trade-in' | 'autoconnect' | 'chatbot' | 'subscriber';
   instagram?: string | null;
   contact_consent: boolean;
   timeline?: string | null;

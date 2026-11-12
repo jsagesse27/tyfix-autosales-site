@@ -26,6 +26,8 @@ assert.equal(leadLight(lead('2026-11-13T04:59:00Z'), now), 'yellow'); // 11:59 P
 assert.equal(leadLight(lead('2026-11-13T05:00:00Z'), now), 'green'); // NY midnight = tomorrow
 assert.equal(leadLight(lead('2026-11-12T16:00:00Z', 'closed'), now), null);
 assert.equal(leadLight(lead(null, 'closed'), now), null);
+assert.equal(leadLight({ status: 'new', next_follow_up_at: '2026-11-12T14:00:00Z', lead_type: 'subscriber' }, now), null);
+assert.equal(leadLight({ status: 'new', next_follow_up_at: '2026-11-12T14:00:00Z', lead_type: 'trade-in' }, now), 'red');
 // Just before New York midnight, a follow-up at 12:30 AM is tomorrow: green.
 assert.equal(leadLight(lead('2026-11-13T05:30:00Z'), new Date('2026-11-13T04:50:00Z')), 'green');
 

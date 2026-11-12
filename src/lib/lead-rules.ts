@@ -52,17 +52,21 @@ export function nextFollowUp(
   }
 }
 
+/** Newsletter sign-ups live in `leads` but are not sales leads: no light, no due count, no push. */
+export const SUBSCRIBER_TYPE = 'subscriber';
+
 export type Light = 'green' | 'yellow' | 'red';
 
 /**
  * Auction light for a lead: red overdue, yellow due later today (New York),
- * green handled (future follow-up or none). Old `closed` leads get no light.
+ * green handled (future follow-up or none). Old `closed` leads and newsletter
+ * sign-ups get no light.
  */
 export function leadLight(
-  lead: { status: string; next_follow_up_at: string | null },
+  lead: { status: string; next_follow_up_at?: string | null; lead_type?: string | null },
   now: Date,
 ): Light | null {
-  if (lead.status === LEGACY_STATUS) return null;
+  if (lead.status === LEGACY_STATUS || lead.lead_type === SUBSCRIBER_TYPE) return null;
   if (!lead.next_follow_up_at) return 'green';
   const due = new Date(lead.next_follow_up_at);
   if (due.getTime() <= now.getTime()) return 'red';

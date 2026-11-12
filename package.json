@@ -11,7 +11,8 @@
     "check:trade-in": "node --experimental-strip-types --no-warnings src/lib/trade-in.selfcheck.mts",
     "check:bulk-price": "node --experimental-strip-types --no-warnings src/lib/bulk-price.selfcheck.mts",
     "check:ny-time": "node --experimental-strip-types --no-warnings src/lib/ny-time.selfcheck.mts",
-    "check:lead-rules": "node --experimental-strip-types --no-warnings src/lib/lead-rules.selfcheck.mts"
+    "check:lead-rules": "node --experimental-strip-types --no-warnings src/lib/lead-rules.selfcheck.mts",
+    "check:quo": "node --experimental-strip-types --no-warnings src/lib/quo.selfcheck.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.54",

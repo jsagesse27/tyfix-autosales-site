@@ -33,7 +33,9 @@ ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS lost_reason text;
 
 -- 3. Next follow-up. Backfilled only when the column is first created:
 --    open `new` leads get +1 hour, every other existing lead none, so old
---    leads are not painted red. A re-run changes nothing.
+--    leads are not painted red. Newsletter sign-ups (`subscriber`) are not
+--    sales leads and get none; the admin gives them no light either.
+--    A re-run changes nothing.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -41,7 +43,8 @@ BEGIN
     WHERE table_schema = 'public' AND table_name = 'leads' AND column_name = 'next_follow_up_at'
   ) THEN
     ALTER TABLE public.leads ADD COLUMN next_follow_up_at timestamptz;
-    UPDATE public.leads SET next_follow_up_at = now() + interval '1 hour' WHERE status = 'new';
+    UPDATE public.leads SET next_follow_up_at = now() + interval '1 hour'
+    WHERE status = 'new' AND lead_type IS DISTINCT FROM 'subscriber';
   END IF;
 END $$;
 
