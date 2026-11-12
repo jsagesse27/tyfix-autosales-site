@@ -1,3 +1,4 @@
+import type { AnyLeadStatus } from './lead-rules.ts';
 // ============================================================
 // TyFix Auto Sales — TypeScript Types
 // All database table shapes + UI helper types
@@ -69,12 +70,26 @@ export interface Lead {
   email: string;
   message: string | null;
   vehicle_of_interest: string;
-  status: 'new' | 'contacted' | 'appointment_set' | 'showed' | 'sold' | 'lost' | 'closed';
+  status: AnyLeadStatus;
   lead_type: 'inquiry' | 'trade-in' | 'autoconnect' | 'chatbot';
   instagram?: string | null;
   contact_consent: boolean;
   timeline?: string | null;
   extra_data?: any;
+  created_at: string;
+  lost_reason?: string | null;
+  next_follow_up_at?: string | null;
+  alerted_at?: string | null;
+  seen_at?: string | null;
+  escalated_at?: string | null;
+}
+
+export interface LeadActivity {
+  id: string;
+  lead_id: string;
+  kind: 'call' | 'text' | 'note' | 'status';
+  body: string | null;
+  created_by: string | null;
   created_at: string;
 }
 

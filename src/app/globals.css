@@ -30,6 +30,20 @@
   --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-display: 'Syncopate', 'Space Grotesk', sans-serif;
   --easing-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Admin "Lot Line" (2026-11 overhaul). Used only inside `.lot`; the public site never sets it. */
+  --color-lot-band: #111111;
+  --color-lot-ground: #F2F2EF;
+  --color-lot-hair: #D9D9D4;
+  --color-lot-ink: #111111;
+  --color-lot-muted: #5C5C58;
+  --color-lot-line: #8B0000;
+  --color-lot-idle: #333333;
+  /* Auction lights: state only, never decoration, never tinted toward the brand red. */
+  --color-light-green: #1E9E4A;
+  --color-light-yellow: #F2B51B;
+  --color-light-red: #D3302F;
+  --font-lot: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 /* ============================================================
@@ -468,5 +482,95 @@ input[type="range"]::-moz-range-thumb {
   input[type="range"]::-moz-range-thumb {
     width: 28px;
     height: 28px;
+  }
+}
+
+/* ============================================================
+   Admin: Lot Line (2026-11 overhaul)
+   Everything below applies only inside `.lot`, the admin root, so
+   the public site keeps its look. Pages not rebuilt in Phase 2
+   pick the look up through these shared classes.
+   ============================================================ */
+@layer components {
+  .lot {
+    font-family: var(--font-lot);
+    background-color: var(--color-lot-ground);
+    color: var(--color-lot-ink);
+  }
+
+  .lot h1, .lot h2, .lot h3 { letter-spacing: -0.02em; }
+
+  .lot .admin-card {
+    border-color: var(--color-lot-hair);
+    border-radius: 6px;
+    box-shadow: none;
+  }
+
+  .lot .btn-admin,
+  .lot .btn-admin-outline {
+    border-radius: 6px;
+    font-weight: 700;
+    min-height: 44px;
+    transition: background-color 240ms ease-out, border-color 240ms ease-out;
+  }
+
+  .lot .btn-admin:hover { transform: none; box-shadow: none; }
+
+  .lot .btn-admin-outline {
+    border-color: var(--color-lot-hair);
+    color: var(--color-lot-ink);
+    background-color: white;
+  }
+
+  .lot .btn-admin-outline:hover {
+    background-color: var(--color-lot-ground);
+    border-color: var(--color-lot-ink);
+  }
+
+  .lot .input-field {
+    border-color: var(--color-lot-hair);
+    border-radius: 6px;
+    font-family: var(--font-lot);
+  }
+
+  .lot .input-field:focus {
+    border-color: var(--color-lot-line);
+    box-shadow: 0 0 0 2px rgba(139, 0, 0, 0.25);
+  }
+
+  .lot :focus-visible { outline: 2px solid var(--color-lot-line); outline-offset: 2px; }
+
+  /* Small bold uppercase label, the sign-system caption. */
+  .lot-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-lot-muted);
+  }
+
+  /* Black sign band with a thin white rule near its outer edge. */
+  .lot-band { position: relative; background-color: var(--color-lot-band); color: white; }
+  .lot-band-top::before,
+  .lot-band-bottom::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.9);
+    pointer-events: none;
+  }
+  .lot-band-top::before { top: 4px; }
+  .lot-band-bottom::after { bottom: calc(4px + env(safe-area-inset-bottom)); }
+
+  .lot .tabular, .lot-tabular { font-variant-numeric: tabular-nums; }
+}
+
+/* One motion speed for the admin; none at all when the viewer asks for less. */
+@media (prefers-reduced-motion: reduce) {
+  .lot *, .lot *::before, .lot *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
   }
 }
