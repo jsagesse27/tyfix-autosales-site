@@ -8,10 +8,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev      # Next.js dev server (http://localhost:3000)
 npm run build    # Production build
 npm run start    # Serve production build
-npm run lint     # ESLint (eslint-config-next)
+npm run lint     # ESLint (eslint-config-next). 88 errors predate Phase 2 (2026-11-12 baseline); add none.
+npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger
 ```
 
-No test suite exists. Supabase migrations live in `supabase/migrations/` (numbered SQL files, applied via the Supabase CLI/dashboard).
+No test suite exists. The `check:*` scripts are pure self-checks run under bare node
+(`node --experimental-strip-types`), which is why `tsconfig.json` sets
+`allowImportingTsExtensions`: pure modules import each other as `./x.ts`. Supabase migrations live in `supabase/migrations/` (numbered SQL files, applied via the Supabase CLI/dashboard).
 
 ## Stack
 
@@ -89,7 +92,7 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
 - **Inventory list: To list and bulk edit (2026-11-09).** The status filter has a **To list**
   option: hidden cars with no price or no photos, with a count. Row checkboxes plus "Select all
   shown" (the filtered list; the selection clears when the filter or search changes) open
-  `BulkEditBar.tsx`, fixed to the bottom of the screen right of the sidebar (`fixed`, not
+  `BulkEditBar.tsx`, fixed to the bottom of the screen right of the sidebar, and above the phone bottom bar (`fixed`, not
   `sticky`: `<main>` is `overflow-y-auto` but the window scrolls, so sticky would pin to `main`). **Price** (set, raise or lower by
   dollars or percent, preview of every before → after) saves one update per car, then posts the
   changed cars that have a stock number to `/api/sheet/intake`, so the sheet's Asking Price
@@ -97,11 +100,67 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   **Status** is Active or Hidden only. Price and status skip sold cars and name them. **Label**
   sets `featured_label` on every selected car. Every action clears the `vehicles` cache. The price
   math lives in `src/lib/bulk-price.ts`; run `npm run check:bulk-price` after touching it.
-- Design reference: `design-system/tyfix-auto-sales/MASTER.md`.
+- Design reference for the **public site**: `design-system/tyfix-auto-sales/MASTER.md`. The **admin**
+  has its own look, Lot Line (below); `MASTER.md`'s blue primary was never shipped.
+
+### Admin overhaul, Phase 2 (2026-11-12)
+
+Plan: `JOVIS/plans/2026-11-08-tyfix-admin-phase-2.md`. Design: the brief
+`JOVIS/outputs/tyfix-autosales/2026-11-09-admin-prototype-design-brief-ai-studio.md` and the
+contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
+
+- **Shell.** `admin/layout.tsx` is a server component (manifest, Apple web app, theme colour)
+  around the client `AdminShell.tsx` (session lock, timeout, cache clear, sign-out, leads badge).
+  Nav lives in `admin/nav.ts`; `activeItem()` picks the longest matching href. Phones get
+  `BottomBar.tsx` (Home, Leads, Buy, Cars, More sheet). **Lot Line** styles apply only inside the
+  `.lot` root (`globals.css`), so the public site is untouched and admin pages not rebuilt pick
+  the look up through `admin-card`, `btn-admin` and `input-field`. Tokens: `--color-lot-*` and
+  the auction lights `--color-light-{green,yellow,red}`, which only ever mean state.
+- **Leads.** Six statuses (`new contacted appointment showed sold lost`) plus legacy `closed`
+  ("Handled · before new system", allowed by the database, set by no button). One
+  `next_follow_up_at` per lead and a `lead_activity` log. Rules in `src/lib/lead-rules.ts`
+  (`check:lead-rules`); "today" is New York's, from `src/lib/ny-time.ts` (`check:ny-time`).
+  Status changes and logs go through server actions in `admin/leads/actions.ts`, which call
+  `requireAdmin()` and read the row back so a write row security blocks is reported.
+  **Newsletter sign-ups** (`lead_type 'subscriber'`) are not sales leads: no light, no due count,
+  no badge, no push. Call and Text open Quo on phones (`src/lib/quo.ts`, `check:quo`), from the
+  website's `phone_number`; desktop falls back to `tel:` / `sms:`.
+- **Home** reads money from Ty's sheet, never Supabase: `src/lib/ledger.ts` (`getLedger()`,
+  `unstable_cache` 5 min, tag `ledger`) over the existing `readGrid()`, through
+  `src/lib/ledger-rules.ts`, a port of JOVIS's `collect_car_intake.py` + `generate_metrics.py`
+  (`check:ledger` carries the collector's own fixture). On 2026-11-12 both readers gave identical
+  per-owner figures on the live sheet. **Change a rule only together with those two scripts.**
+  `/api/sheet/intake` and `/api/sheet/link` call `revalidateTag('ledger', { expire: 0 })` so a
+  save shows at once. Sheet down = "Sheet unreachable", never a backup number. Sold To (buyer
+  names, phones) is stripped before cars reach the browser. Lot Line bands: 0–20 / 21–30 / 31+
+  days. Widget layout and owner filter per admin in `admin_preferences`.
+- **Installable admin.** `public/admin.webmanifest`, scope `/admin` (not `/admin/`: the start URL
+  must sit inside the scope, and Next redirects `/admin/` to `/admin`). Icons are rendered from
+  `public/icons/admin-icon.svg` with sharp:
+  `node -e "const s=require('sharp');[['admin-192.png',192],['admin-512.png',512],['apple-touch-icon.png',180]].forEach(([f,n])=>s('public/icons/admin-icon.svg',{density:300}).resize(n,n).png().toFile('public/icons/'+f))"`.
+- **Push.** `public/admin-sw.js` (push and click only, no fetch handler), `src/lib/push.ts`
+  (`web-push` pinned 3.6.7; deletes 404/410 subscriptions; refuses endpoints outside the known
+  push services), `AlertsToggle.tsx` on Settings and as a dismissible prompt on Home. iPhone push
+  needs the admin added to the Home Screen first (iOS 16.4+).
+- **The sweep.** `POST /api/alerts/sweep`, called every minute by Supabase `pg_cron` + `pg_net`
+  with `x-sweep-secret` read from Vault. New leads, one "waiting 15 min" push for leads still new
+  and unopened, and a reminder in the hour before each live appointment. Every send claims its
+  row first (`alerted_at`, `escalated_at`, `reminded_at`), so runs can't double-send; a claim
+  whose every device failed is released. Payloads carry a first name and the car only; logs carry
+  counts only. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
+- **Order of the manual steps:** apply migrations `20261112_01`–`_03` before the deploy that ships
+  this; set the env vars below in Vercel; deploy; create the two Vault secrets
+  (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; then apply `20261112_04`.
 
 ## Environment variables
 
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (also the encryption seed), `GROQ_API_KEY`, `GEMINI_API_KEY`, `CEREBRAS_API_KEY`, `RESEND_API_KEY`, Turnstile keys, `GOOGLE_SERVICE_ACCOUNT_JSON`.
+
+Phase 2 adds `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (a `mailto:`
+address), generated with `npx web-push generate-vapid-keys`, and `ALERT_SWEEP_SECRET`
+(`openssl rand -hex 32`, the same value as the Vault secret `alert_sweep_secret`). Without the
+VAPID keys the Alerts switch says alerts are not set up; without the sweep secret the sweep
+answers 401.
 
 ### Intake sheet (`src/lib/intake-sheet.ts`, `src/app/api/sheet/`)
 

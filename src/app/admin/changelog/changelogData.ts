@@ -16,6 +16,72 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'nov-12-2026',
+    date: 'November 12, 2026',
+    target: 'Executive Leadership',
+    title: 'A New Home Screen, a Real Leads Inbox and Alerts on Your Phone',
+    summary: 'The admin has a new look and works like an app on your phone. Home now shows how the month is going and what needs you today. Every lead has a next step and a follow-up date, and your phone tells you when a new one comes in.',
+    sections: [
+      {
+        title: '1. The New Look and the Phone App',
+        items: [
+          {
+            action: 'New look: The admin now uses black sign bands and round letter bullets, like the subway signs, with TyFix red for your own buttons.',
+            explanation: 'On your phone there is a bar at the bottom: Home, Leads, Buy, Cars and More. Buy is the white plus in the middle, so recording a car at auction is one tap away. Everything else sits under More.'
+          },
+          {
+            action: 'Add it to your Home Screen: On your iPhone, open the admin in Safari, tap Share, then Add to Home Screen.',
+            explanation: 'It then opens full screen like an app, with its own TyFix icon. You need to do this once before alerts can reach your iPhone.'
+          }
+        ]
+      },
+      {
+        title: '2. Home',
+        items: [
+          {
+            action: 'Four numbers at the top: Money tied up in the cars you still own, cars sold, profit, and leads waiting on you.',
+            explanation: 'Money and profit come straight from your intake sheet, using your profit column. Each number says what it counts and how it compares to the month before. If a sale has no profit figure on the sheet, the tile tells you instead of hiding it. Switch between your cars, Suave\'s, or both at the top.'
+          },
+          {
+            action: 'The Lot Line: Every car you still own as a stop on a line, coloured by how long it has sat.',
+            explanation: 'Green is up to 20 days, yellow is 21 to 30 (push it), red is 31 and over (cut it). Tap a car to see what you paid, what it is listed for, and to jump to its page.'
+          },
+          {
+            action: 'Profit chart and a Today list: Profit so far this month next to last month, and a short list of what needs you today.',
+            explanation: 'Today shows calls that are due or late, today\'s appointments, and cars still waiting to be listed. Tap Add widget at the bottom to add more, like where your cars come from or your recent flips.'
+          }
+        ]
+      },
+      {
+        title: '3. Leads',
+        items: [
+          {
+            action: 'Every lead has a next step: New, Contacted, Appointment, Showed, Sold, or Lost.',
+            explanation: 'Moving a lead sets the next follow-up date for you: three days after you contact them, the day after their appointment, two days after they come by without buying, and a week after they buy to check in and ask for a review. If a lead is lost, the admin asks why.'
+          },
+          {
+            action: 'Lights: Red means the follow-up is late, yellow means it is due today, green means you are on top of it.',
+            explanation: 'Leads are grouped by light, so the late ones are always at the top. Leads from before this change are marked "Handled, before new system" and stay out of the way.'
+          },
+          {
+            action: 'Call and Text open Quo: On your phone, the Call and Text buttons open Quo with the customer\'s number filled in, from the TyFix line.',
+            explanation: 'Every call and text you start from a lead is logged on that lead, and you can add notes, so anyone can see what happened last.'
+          }
+        ]
+      },
+      {
+        title: '4. Alerts',
+        items: [
+          {
+            action: 'Phone alerts: Turn them on once in Settings on each phone.',
+            explanation: 'Your phone buzzes when a new lead comes in, again if nobody opens it within 15 minutes, and an hour before each appointment. The alert shows only a first name and the car, because anyone can see a lock screen. Newsletter sign-ups do not send alerts.'
+          }
+        ]
+      }
+    ],
+    conclusion: 'Open Home first thing each day. If something looks wrong, tell me what you saw and on which screen.'
+  },
+  {
     id: 'nov-9-2026',
     date: 'November 9, 2026',
     target: 'Executive Leadership',
