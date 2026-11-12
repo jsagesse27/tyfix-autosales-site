@@ -565,7 +565,16 @@ input[type="range"]::-moz-range-thumb {
   .lot-band-bottom::after { bottom: calc(4px + env(safe-area-inset-bottom)); }
 
   .lot .tabular, .lot-tabular { font-variant-numeric: tabular-nums; }
+
+  /* One motion constant: 240ms ease-out. */
+  .lot-reveal { animation: lot-reveal 240ms ease-out both; }
+  .lot-slide { animation: lot-slide 240ms ease-out both; }
+  .lot-flash { animation: lot-flash 1200ms ease-out both; }
 }
+
+@keyframes lot-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes lot-slide { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lot-flash { from { box-shadow: 0 0 0 3px var(--color-lot-line); } to { box-shadow: 0 0 0 0 transparent; } }
 
 /* One motion speed for the admin; none at all when the viewer asks for less. */
 @media (prefers-reduced-motion: reduce) {

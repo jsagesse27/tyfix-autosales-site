@@ -3,6 +3,7 @@
 // (scripts/generate_metrics.py), so Home and the JOVIS report agree on the
 // same sheet. Change a rule here only together with those two.
 // Pure, no app imports: `npm run check:ledger`.
+import { addDaysKey } from './ny-time.ts';
 
 export class LedgerHeaderError extends Error {}
 
@@ -216,10 +217,13 @@ export function parseLedger(grid: string[][]): { cars: LedgerCar[]; drops: Recor
 
 export type OwnerFilter = 'Ty' | 'Suave' | 'all';
 
-const forOwner = (cars: LedgerCar[], owner: OwnerFilter) => (owner === 'all' ? cars : cars.filter((c) => c.owner === owner));
+/** What the summaries need: a car without Sold To, so the browser can run them too. */
+export type CarFacts = Omit<LedgerCar, 'soldTo'>;
+
+const forOwner = <T extends CarFacts>(cars: T[], owner: OwnerFilter): T[] => (owner === 'all' ? cars : cars.filter((c) => c.owner === owner));
 
 /** Sold cars in a period (inclusive YYYY-MM-DD keys; omit for all time). */
-export function soldIn(cars: LedgerCar[], owner: OwnerFilter, from?: string, to?: string): LedgerCar[] {
+export function soldIn<T extends CarFacts>(cars: T[], owner: OwnerFilter, from?: string, to?: string): T[] {
   return forOwner(cars, owner).filter(
     (c) => c.state === 'sold' && (!from || c.soldDate! >= from) && (!to || c.soldDate! <= to),
   );
@@ -234,7 +238,7 @@ export type SalesSummary = {
   avgDaysHeld: number | null;
 };
 
-export function summarizeSales(sold: LedgerCar[]): SalesSummary {
+export function summarizeSales(sold: CarFacts[]): SalesSummary {
   const priced = sold.filter((c) => c.profit !== null);
   const held = sold.map((c) => c.daysHeld).filter((d): d is number => d !== null);
   return {
@@ -257,10 +261,10 @@ export type StockSummary = {
   junked: { count: number; money: number };
 };
 
-export function summarizeStock(cars: LedgerCar[], owner: OwnerFilter): StockSummary {
+export function summarizeStock(cars: CarFacts[], owner: OwnerFilter): StockSummary {
   const mine = forOwner(cars, owner);
   const stock = mine.filter((c) => c.state === 'in_stock' || c.state === 'in_repair');
-  const sum = (list: LedgerCar[]) => ({ count: list.length, money: list.reduce((s, c) => s + (c.totalIntoCar ?? 0), 0) });
+  const sum = (list: CarFacts[]) => ({ count: list.length, money: list.reduce((s, c) => s + (c.totalIntoCar ?? 0), 0) });
   return {
     count: stock.length,
     money: sum(stock).money,
@@ -273,22 +277,85 @@ export function summarizeStock(cars: LedgerCar[], owner: OwnerFilter): StockSumm
 }
 
 /** Rows whose sheet profit differs from sold − Total Into Car by $1 or more (trades, or old slips). */
-export function profitDiffers(cars: LedgerCar[], owner: OwnerFilter): { rows: number; differs: number } {
+export function profitDiffers(cars: CarFacts[], owner: OwnerFilter): { rows: number; differs: number } {
   const rows = forOwner(cars, owner).filter((c) => c.profit !== null && c.soldPrice !== null && c.totalIntoCar !== null);
   return { rows: rows.length, differs: rows.filter((c) => Math.abs(c.soldPrice! - c.totalIntoCar! - c.profit!) >= 1).length };
 }
 
 /** Days a car still owned has been on the lot, as of a YYYY-MM-DD day. */
-export function daysOnLot(car: LedgerCar, todayKey: string): number | null {
+export function daysOnLot(car: CarFacts, todayKey: string): number | null {
   return car.state === 'in_stock' || car.state === 'in_repair' ? daysBetween(car.purchaseDate, todayKey) : null;
 }
 
 /** Profit per calendar month (YYYY-MM), for the trend. Sales without a figure add nothing. */
-export function monthlyProfit(cars: LedgerCar[], owner: OwnerFilter, months: string[]): number[] {
+export function monthlyProfit(cars: CarFacts[], owner: OwnerFilter, months: string[]): number[] {
   const by = new Map(months.map((m) => [m, 0]));
   for (const c of soldIn(cars, owner)) {
     const m = c.soldDate!.slice(0, 7);
     if (by.has(m) && c.profit !== null) by.set(m, by.get(m)! + c.profit);
   }
   return months.map((m) => by.get(m)!);
+}
+
+export type Period = 'this_month' | 'last_month' | 'last_30';
+
+export type PeriodRange = { from: string; to: string; prevFrom: string; prevTo: string; label: string; prevLabel: string };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthStart = (key: string) => `${key.slice(0, 7)}-01`;
+const monthEnd = (key: string) => addDaysKey(addDaysKey(monthStart(key), 32).slice(0, 8) + '01', -1);
+const monthName = (key: string) => MONTHS[+key.slice(5, 7) - 1];
+
+/**
+ * A Home period and the one it is compared with, as inclusive YYYY-MM-DD keys.
+ * This month runs to today and is compared with last month up to the same day
+ * (cut to that month's last day), so a half month is never set against a whole one.
+ */
+export function periodRange(period: Period, todayKey: string): PeriodRange {
+  if (period === 'last_30') {
+    return {
+      from: addDaysKey(todayKey, -29),
+      to: todayKey,
+      prevFrom: addDaysKey(todayKey, -59),
+      prevTo: addDaysKey(todayKey, -30),
+      label: 'Last 30 days',
+      prevLabel: 'prior 30 days',
+    };
+  }
+  const thisStart = monthStart(todayKey);
+  const lastStart = monthStart(addDaysKey(thisStart, -1));
+  if (period === 'last_month') {
+    const beforeStart = monthStart(addDaysKey(lastStart, -1));
+    return {
+      from: lastStart,
+      to: addDaysKey(thisStart, -1),
+      prevFrom: beforeStart,
+      prevTo: addDaysKey(lastStart, -1),
+      label: monthName(lastStart),
+      prevLabel: monthName(beforeStart),
+    };
+  }
+  const sameDay = `${lastStart.slice(0, 8)}${todayKey.slice(8)}`;
+  const lastEnd = monthEnd(lastStart);
+  return {
+    from: thisStart,
+    to: todayKey,
+    prevFrom: lastStart,
+    prevTo: sameDay > lastEnd ? lastEnd : sameDay,
+    label: monthName(thisStart),
+    prevLabel: monthName(lastStart),
+  };
+}
+
+/** Days from `from` to `to` inclusive. */
+export function daysIn(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+/** Running profit by day across a period (index 0 = `from`); sales without a figure add nothing. */
+export function cumulativeProfit(cars: CarFacts[], owner: OwnerFilter, from: string, to: string): number[] {
+  const out = new Array(daysIn(from, to)).fill(0);
+  for (const c of soldIn(cars, owner, from, to)) if (c.profit !== null) out[daysIn(from, c.soldDate!) - 1] += c.profit;
+  for (let i = 1; i < out.length; i++) out[i] += out[i - 1];
+  return out;
 }

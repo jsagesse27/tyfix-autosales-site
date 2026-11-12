@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   num, asDate, resolveYear, parseLedger, soldIn, summarizeSales, summarizeStock,
-  profitDiffers, daysOnLot, monthlyProfit, LedgerHeaderError,
+  profitDiffers, daysOnLot, monthlyProfit, LedgerHeaderError, periodRange, daysIn, cumulativeProfit,
 } from './ledger-rules.ts';
 
 assert.equal(num('$1,400'), 1400);
@@ -107,5 +107,24 @@ assert.deepEqual(profitDiffers(c2, 'Ty'), { rows: 3, differs: 2 }, 'toyota (3000
 assert.equal(daysOnLot(c2[3], '2026-11-12'), 31);
 assert.equal(daysOnLot(c2[0], '2026-11-12'), null, 'sold cars are off the lot');
 assert.deepEqual(monthlyProfit(c2, 'Ty', ['2026-09', '2026-10', '2026-11']), [1000, 1500, 600]);
+
+// Periods. This month vs last month to the same day, cut at a short month's end.
+assert.deepEqual(periodRange('this_month', '2026-11-12'), {
+  from: '2026-11-01', to: '2026-11-12', prevFrom: '2026-10-01', prevTo: '2026-10-12', label: 'Nov', prevLabel: 'Oct' });
+assert.equal(periodRange('this_month', '2026-03-31').prevTo, '2026-02-28', 'Feb has no 31st');
+assert.equal(periodRange('this_month', '2026-01-15').prevFrom, '2025-12-01', 'crosses the year');
+assert.deepEqual(periodRange('last_month', '2026-11-12'), {
+  from: '2026-10-01', to: '2026-10-31', prevFrom: '2026-09-01', prevTo: '2026-09-30', label: 'Oct', prevLabel: 'Sep' });
+assert.deepEqual(periodRange('last_month', '2026-01-05'), {
+  from: '2025-12-01', to: '2025-12-31', prevFrom: '2025-11-01', prevTo: '2025-11-30', label: 'Dec', prevLabel: 'Nov' });
+const l30 = periodRange('last_30', '2026-11-12');
+assert.deepEqual([l30.from, l30.to, l30.prevFrom, l30.prevTo], ['2026-10-14', '2026-11-12', '2026-09-14', '2026-10-13']);
+assert.equal(daysIn(l30.from, l30.to), 30);
+assert.equal(daysIn(l30.prevFrom, l30.prevTo), 30);
+// Running profit: honda +1500 on Oct 20 only; the nissan (no figure) adds nothing.
+const oct = cumulativeProfit(c2, 'Ty', '2026-10-01', '2026-10-31');
+assert.equal(oct.length, 31);
+assert.deepEqual([oct[18], oct[19], oct[30]], [0, 1500, 1500]);
+assert.deepEqual(cumulativeProfit(c2, 'Ty', '2026-11-01', '2026-11-03'), [0, 600, 600]);
 
 console.log('ledger-rules: all checks passed');

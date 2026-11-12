@@ -11,10 +11,9 @@ import BillOfSaleModal from '@/components/admin/BillOfSaleModal';
 import { Money } from '@/components/admin/PurchaseFields';
 import BulkEditBar from '@/components/admin/BulkEditBar';
 import { clearCacheByKey } from '../actions';
+import { needsListing } from '@/lib/listing';
 
 /** Bought but not ready for the site: hidden, and missing a price or photos. */
-const needsListing = (v: Vehicle) =>
-  v.listing_status === 'hidden' && (!v.price || (v.photos?.length ?? 0) === 0);
 
 export default function AdminInventoryPage() {
   const router = useRouter();
