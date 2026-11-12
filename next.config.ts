@@ -52,6 +52,8 @@ const nextConfig: NextConfig = {
               "connect-src 'self' https://orzvwpiqsvjzbbxiejfu.supabase.co https://*.supabase.co https://vpic.nhtsa.dot.gov https://challenges.cloudflare.com https://api.groq.com https://generativelanguage.googleapis.com",
               // Workers (Turnstile uses workers)
               "worker-src 'self' blob:",
+              // The admin's web app manifest (installable admin, Phase 2)
+              "manifest-src 'self'",
               // Restrict object/embed
               "object-src 'none'",
               // Restrict base URI
