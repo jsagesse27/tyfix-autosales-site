@@ -29,7 +29,12 @@ export async function sendToAdmins(
   payload: PushPayload,
   opts: { userId?: string } = {},
 ): Promise<SendResult> {
-  if (!pushReady()) return { subscriptions: 0, sent: 0, failed: 0 };
+  try {
+    if (!pushReady()) return { subscriptions: 0, sent: 0, failed: 0 };
+  } catch {
+    // A malformed VAPID key or subject (e.g. no "mailto:") throws here; report it so the sweep releases its claims.
+    return { subscriptions: 0, sent: 0, failed: 0, error: true };
+  }
   const supabase = createAdminClient();
   let q = supabase.from('push_subscriptions').select('id, endpoint, p256dh, auth');
   if (opts.userId) q = q.eq('user_id', opts.userId);

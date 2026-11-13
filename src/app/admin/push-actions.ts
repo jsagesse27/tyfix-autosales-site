@@ -42,7 +42,11 @@ export async function unsubscribePush(endpoint: string): Promise<{ ok: boolean }
 export async function sendTestPush(): Promise<{ ok: boolean; sent: number; subscriptions: number; error?: string }> {
   const user = await requireAdmin();
   if (!user) return { ok: false, sent: 0, subscriptions: 0, error: 'Signed out. Sign in again.' };
-  if (!pushReady()) return { ok: false, sent: 0, subscriptions: 0, error: 'Alerts are not set up on the server yet (VAPID keys missing).' };
+  try {
+    if (!pushReady()) return { ok: false, sent: 0, subscriptions: 0, error: 'Alerts are not set up on the server yet (VAPID keys missing).' };
+  } catch {
+    return { ok: false, sent: 0, subscriptions: 0, error: 'The alert keys in Vercel are not valid. VAPID_SUBJECT must start with mailto:.' };
+  }
   const r = await sendToAdmins(
     { title: 'TyFix test alert', body: 'Alerts work on this device.', url: '/admin/settings', tag: 'test' },
     { userId: user.id },
