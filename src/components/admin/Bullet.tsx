@@ -1,11 +1,10 @@
 /** Round route bullet, the admin's navigation mark. `line` is the TyFix dark red. */
-type Tone = 'line' | 'idle' | 'white' | 'hollow';
+type Tone = 'line' | 'idle' | 'white';
 
 const TONES: Record<Tone, string> = {
   line: 'bg-lot-line text-white',
   idle: 'bg-lot-idle text-white',
   white: 'bg-white text-lot-ink',
-  hollow: 'border-2 border-current text-current',
 };
 
 export default function Bullet({

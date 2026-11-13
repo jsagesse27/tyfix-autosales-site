@@ -287,16 +287,6 @@ export function daysOnLot(car: CarFacts, todayKey: string): number | null {
   return car.state === 'in_stock' || car.state === 'in_repair' ? daysBetween(car.purchaseDate, todayKey) : null;
 }
 
-/** Profit per calendar month (YYYY-MM), for the trend. Sales without a figure add nothing. */
-export function monthlyProfit(cars: CarFacts[], owner: OwnerFilter, months: string[]): number[] {
-  const by = new Map(months.map((m) => [m, 0]));
-  for (const c of soldIn(cars, owner)) {
-    const m = c.soldDate!.slice(0, 7);
-    if (by.has(m) && c.profit !== null) by.set(m, by.get(m)! + c.profit);
-  }
-  return months.map((m) => by.get(m)!);
-}
-
 export type Period = 'this_month' | 'last_month' | 'last_30';
 
 export type PeriodRange = { from: string; to: string; prevFrom: string; prevTo: string; label: string; prevLabel: string };

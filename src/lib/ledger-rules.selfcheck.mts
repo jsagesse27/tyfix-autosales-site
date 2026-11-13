@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   num, asDate, resolveYear, parseLedger, soldIn, summarizeSales, summarizeStock,
-  profitDiffers, daysOnLot, monthlyProfit, LedgerHeaderError, periodRange, daysIn, cumulativeProfit,
+  profitDiffers, daysOnLot, LedgerHeaderError, periodRange, daysIn, cumulativeProfit,
 } from './ledger-rules.ts';
 
 assert.equal(num('$1,400'), 1400);
@@ -106,7 +106,6 @@ assert.equal(summarizeStock(c2, 'Ty').noAskingPrice, 1, 'lexus has no asking pri
 assert.deepEqual(profitDiffers(c2, 'Ty'), { rows: 3, differs: 2 }, 'toyota (3000 − 2500 ≠ 600) and buick (2000 − 900 ≠ 1000)');
 assert.equal(daysOnLot(c2[3], '2026-11-12'), 31);
 assert.equal(daysOnLot(c2[0], '2026-11-12'), null, 'sold cars are off the lot');
-assert.deepEqual(monthlyProfit(c2, 'Ty', ['2026-09', '2026-10', '2026-11']), [1000, 1500, 600]);
 
 // Periods. This month vs last month to the same day, cut at a short month's end.
 assert.deepEqual(periodRange('this_month', '2026-11-12'), {
