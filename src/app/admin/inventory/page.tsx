@@ -77,7 +77,12 @@ export default function AdminInventoryPage() {
   const toggleAll = () => setSelectedIds(allSelected ? new Set() : new Set(filtered.map((v) => v.id)));
 
   const updateStatus = async (id: string, status: string) => {
-    await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', id);
+    // .select() so a write row security blocks (no error, zero rows) is caught too.
+    const { data, error } = await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', id).select('id');
+    if (error || !data?.length) {
+      alert('Not saved. Reload and try again.');
+      return;
+    }
     await clearCacheByKey('vehicles');
     loadVehicles();
   };
@@ -97,15 +102,22 @@ export default function AdminInventoryPage() {
 
   const markSoldOnSheet = async (v: Vehicle) => {
     setMarkingSold(true);
-    await supabase.from('vehicles').update({
+    const label = `${v.year} ${v.make} ${v.model}`;
+    const { data: saved, error: saveError } = await supabase.from('vehicles').update({
       listing_status: 'sold',
       sold_price: soldPrice,
       // Fill-only, like the bill of sale: a date already set is the real one.
       sold_date: v.sold_date ?? new Date().toISOString().slice(0, 10),
       updated_at: new Date().toISOString(),
-    }).eq('id', v.id);
+    }).eq('id', v.id).select('id');
+    // Never report a sale (or write the sheet) for a save that did not happen.
+    if (saveError || !saved?.length) {
+      setSheetStatus(`❌ Not saved: ${label} is still unsold. Reload and sign in again if this repeats.`);
+      setMarkingSold(false);
+      setSoldPrompt(null); // the status line sits behind the prompt's overlay
+      return;
+    }
     await clearCacheByKey('vehicles');
-    const label = `${v.year} ${v.make} ${v.model}`;
     try {
       const res = await fetch('/api/sheet/intake', {
         method: 'POST',

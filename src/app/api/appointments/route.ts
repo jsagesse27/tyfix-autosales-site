@@ -4,6 +4,7 @@ import { isRateLimited, getClientIp, isBotHoneypot, cap } from '@/lib/rate-limit
 import { Resend } from 'resend';
 import { buildAppointmentConfirmationEmail } from '@/lib/emails/appointment-confirmation';
 import { generateAppointmentToken } from '@/lib/appointment-token';
+import { nyDateKey, addDaysKey } from '@/lib/ny-time';
 
 // ============================================================
 // Helpers
@@ -62,17 +63,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
     }
 
-    // — Basic date validation: up to 7 days out —
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const maxDate = new Date(today);
-    maxDate.setDate(today.getDate() + 7);
-
-    const [y, m, d] = preferred_date.split('-').map(Number);
-    const appointmentDay = new Date(y, m - 1, d);
-    appointmentDay.setHours(0, 0, 0, 0);
-
-    if (appointmentDay < today || appointmentDay > maxDate) {
+    // — Basic date validation: today to 7 days out, in New York (the server runs in UTC) —
+    const today = nyDateKey(new Date());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(preferred_date) || preferred_date < today || preferred_date > addDaysKey(today, 7)) {
       return NextResponse.json(
         { error: 'Appointments can only be booked up to 7 days in advance.' },
         { status: 400 }

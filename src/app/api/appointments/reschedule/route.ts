@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { buildAppointmentConfirmationEmail } from '@/lib/emails/appointment-confirmation';
 import { verifyAppointmentToken } from '@/lib/appointment-token';
 import { Resend } from 'resend';
+import { nyLocalToUtc } from '@/lib/ny-time';
 
 /** Columns the reschedule page actually renders. Deliberately not `*`. */
 const APPT_FIELDS = 'id, created_at, name, email, status, preferred_date, preferred_time, vehicle_interest, rescheduled_count';
@@ -73,13 +74,14 @@ export async function POST(request: Request) {
     if (appt.status !== 'pending' && appt.status !== 'confirmed') return NextResponse.json({ error: 'Cannot reschedule this appointment' }, { status: 400 });
     if (appt.rescheduled_count > 0) return NextResponse.json({ error: 'Already rescheduled once' }, { status: 400 });
 
-    const [y, m, d] = appt.preferred_date.split('-').map(Number);
-    const [t, ampm] = appt.preferred_time.split(' ');
-    let [h, min] = t.split(':').map(Number);
-    if (ampm === 'PM' && h !== 12) h += 12;
-    if (ampm === 'AM' && h === 12) h = 0;
-    const oldDate = new Date(y, m - 1, d, h, min);
-    if (oldDate.getTime() - Date.now() < 3600000) return NextResponse.json({ error: 'Cannot reschedule within 1 hour' }, { status: 400 });
+    // Stored times are New York wall clock; the server runs in UTC.
+    let start: Date;
+    try {
+      start = nyLocalToUtc(appt.preferred_date, appt.preferred_time);
+    } catch {
+      return NextResponse.json({ error: 'Cannot reschedule this appointment' }, { status: 400 });
+    }
+    if (start.getTime() - Date.now() < 3600000) return NextResponse.json({ error: 'Cannot reschedule within 1 hour' }, { status: 400 });
 
     const { data: existingSlots } = await supabase.from('appointments').select('preferred_time').eq('preferred_date', newDate).neq('status', 'cancelled').neq('id', id);
     const newMins = slotToMinutes(newTime);
