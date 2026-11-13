@@ -2,8 +2,9 @@
 // and a car at most, because lock screens are public (Phase 2 decision 7).
 import webpush from 'web-push';
 import { createAdminClient } from './supabase/admin';
+import type { PushPayload, SendResult } from './sweep-rules';
 
-export type PushPayload = { title: string; body: string; url: string; tag: string };
+export type { PushPayload };
 
 let configured = false;
 
@@ -27,13 +28,15 @@ export function pushReady(): boolean {
 export async function sendToAdmins(
   payload: PushPayload,
   opts: { userId?: string } = {},
-): Promise<{ subscriptions: number; sent: number; failed: number }> {
+): Promise<SendResult> {
   if (!pushReady()) return { subscriptions: 0, sent: 0, failed: 0 };
   const supabase = createAdminClient();
   let q = supabase.from('push_subscriptions').select('id, endpoint, p256dh, auth');
   if (opts.userId) q = q.eq('user_id', opts.userId);
   const { data: subs, error } = await q;
-  if (error || !subs?.length) return { subscriptions: 0, sent: 0, failed: 0 };
+  // A failed read is not "nobody subscribed": the sweep releases its claim and retries.
+  if (error) return { subscriptions: 0, sent: 0, failed: 0, error: true };
+  if (!subs?.length) return { subscriptions: 0, sent: 0, failed: 0 };
 
   const body = JSON.stringify(payload);
   const results = await Promise.allSettled(

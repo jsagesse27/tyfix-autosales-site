@@ -13,7 +13,8 @@
     "check:ny-time": "node --experimental-strip-types --no-warnings src/lib/ny-time.selfcheck.mts",
     "check:lead-rules": "node --experimental-strip-types --no-warnings src/lib/lead-rules.selfcheck.mts",
     "check:quo": "node --experimental-strip-types --no-warnings src/lib/quo.selfcheck.mts",
-    "check:ledger": "node --experimental-strip-types --no-warnings src/lib/ledger-rules.selfcheck.mts"
+    "check:ledger": "node --experimental-strip-types --no-warnings src/lib/ledger-rules.selfcheck.mts",
+    "check:sweep": "node --experimental-strip-types --no-warnings src/lib/sweep-rules.selfcheck.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.54",

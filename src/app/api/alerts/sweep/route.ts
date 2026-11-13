@@ -6,7 +6,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { sendToAdmins, type PushPayload } from '@/lib/push';
+import { sendToAdmins } from '@/lib/push';
+import { firstName, carOf, pushPlan, shouldRelease, type PushPayload } from '@/lib/sweep-rules';
 import { nyDateKey, addDaysKey, nyLocalToUtc } from '@/lib/ny-time';
 
 export const dynamic = 'force-dynamic';
@@ -31,32 +32,38 @@ function sameSecret(given: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** Lock screens are public: a first name, never a full name, phone or message. */
-const firstName = (name: string | null) => (name ?? '').trim().split(/\s+/)[0]?.slice(0, 20) || 'Someone';
-
-/** The car, without the asking price trade-ins carry ("Trade-In: 2015 Honda Civic · asks $3,000"). */
-function carOf(lead: { vehicle_of_interest: string | null; vehicle: unknown }): string {
-  const v = (Array.isArray(lead.vehicle) ? lead.vehicle[0] : lead.vehicle) as { year?: number; make?: string; model?: string } | null;
-  const fromVehicle = v ? [v.year, v.make, v.model].filter(Boolean).join(' ') : '';
-  const fromText = (lead.vehicle_of_interest ?? '').split(' · ')[0].replace(/^trade-in:\s*/i, '').trim();
-  return (fromVehicle || fromText).slice(0, 40);
-}
-
 /**
- * Claim a row, send, and release the claim if every device failed so the
- * next minute retries. With no subscriptions at all the claim is kept, so
- * turning alerts on later does not flood old leads.
+ * Claim every row in one update (WHERE col IS NULL, so an overlapping run
+ * can't claim the same row), send by pushPlan(), and release the rows an
+ * alert covered when shouldRelease() says so. Returns how many were claimed.
  */
-async function claimAndSend(db: Db, table: 'leads' | 'appointments', column: string, id: string, payload: PushPayload, counts: Counts) {
-  const { data } = await db.from(table).update({ [column]: new Date().toISOString() }).eq('id', id).is(column, null).select('id');
-  if (!data?.length) return false; // another run claimed it
-  const r = await sendToAdmins(payload);
-  counts.sent += r.sent;
-  if (r.subscriptions > 0 && r.sent === 0) {
-    await db.from(table).update({ [column]: null }).eq('id', id);
-    counts.released++;
+async function claimAndSend<T extends { id: string }>(
+  db: Db,
+  table: 'leads' | 'appointments',
+  column: string,
+  rows: T[],
+  one: (row: T) => PushPayload,
+  many: (n: number) => PushPayload,
+  counts: Counts,
+): Promise<number> {
+  if (!rows.length) return 0;
+  const { data } = await db
+    .from(table)
+    .update({ [column]: new Date().toISOString() })
+    .in('id', rows.map((r) => r.id))
+    .is(column, null)
+    .select('id');
+  const won = new Set((data ?? []).map((r: { id: string }) => r.id));
+  const claimed = rows.filter((r) => won.has(r.id));
+  for (const { payload, items } of pushPlan(claimed, one, many)) {
+    const r = await sendToAdmins(payload);
+    counts.sent += r.sent;
+    if (shouldRelease(r)) {
+      await db.from(table).update({ [column]: null }).in('id', items.map((i) => i.id));
+      counts.released += items.length;
+    }
   }
-  return true;
+  return claimed.length;
 }
 
 export async function POST(req: Request) {
@@ -80,18 +87,17 @@ export async function POST(req: Request) {
       .is('alerted_at', null)
       .order('created_at', { ascending: true })
       .limit(BATCH);
-    for (const l of fresh ?? []) {
-      const car = carOf(l);
-      const type = TYPE[l.lead_type ?? ''] ?? 'website';
-      if (
-        await claimAndSend(db, 'leads', 'alerted_at', l.id, {
-          title: `New ${type} lead`,
-          body: [firstName(l.name), car].filter(Boolean).join(' · '),
-          url: `/admin/leads?lead=${l.id}`,
-          tag: `lead-${l.id}`,
-        }, counts)
-      ) counts.newLeads++;
-    }
+    counts.newLeads = await claimAndSend(
+      db, 'leads', 'alerted_at', fresh ?? [],
+      (l) => ({
+        title: `New ${TYPE[l.lead_type ?? ''] ?? 'website'} lead`,
+        body: [firstName(l.name), carOf(l)].filter(Boolean).join(' · '),
+        url: `/admin/leads?lead=${l.id}`,
+        tag: `lead-${l.id}`,
+      }),
+      (n) => ({ title: `${n} new leads`, body: 'Open the inbox to see them.', url: '/admin/leads', tag: 'leads-burst' }),
+      counts,
+    );
 
     // 2. Still unopened 15 minutes after the first alert.
     const { data: waiting } = await db
@@ -104,16 +110,17 @@ export async function POST(req: Request) {
       .or('lead_type.is.null,lead_type.neq.subscriber')
       .order('alerted_at', { ascending: true })
       .limit(BATCH);
-    for (const l of waiting ?? []) {
-      if (
-        await claimAndSend(db, 'leads', 'escalated_at', l.id, {
-          title: '⚠ Lead waiting 15 min',
-          body: `${firstName(l.name)} has not been opened yet.`,
-          url: `/admin/leads?lead=${l.id}`,
-          tag: `lead-${l.id}`,
-        }, counts)
-      ) counts.escalations++;
-    }
+    counts.escalations = await claimAndSend(
+      db, 'leads', 'escalated_at', waiting ?? [],
+      (l) => ({
+        title: '⚠ Lead waiting 15 min',
+        body: `${firstName(l.name)} has not been opened yet.`,
+        url: `/admin/leads?lead=${l.id}`,
+        tag: `lead-${l.id}`,
+      }),
+      (n) => ({ title: `⚠ ${n} leads waiting 15 min`, body: 'Nobody has opened them yet.', url: '/admin/leads', tag: 'leads-waiting' }),
+      counts,
+    );
 
     // 3. One hour before each live appointment (New York wall time).
     const today = nyDateKey(now);
@@ -133,14 +140,14 @@ export async function POST(req: Request) {
       }
       const ahead = start.getTime() - now.getTime();
       if (ahead <= 0 || ahead > REMIND_WITHIN_MS) continue;
-      if (
-        await claimAndSend(db, 'appointments', 'reminded_at', a.id, {
-          title: 'Appointment in 1 hour',
-          body: `${firstName(a.name)} · ${a.preferred_time}`,
-          url: '/admin/appointments',
-          tag: `appt-${a.id}`,
-        }, counts)
-      ) counts.reminders++;
+      // One at a time: reminders are time-specific, never bundled.
+      const remind = (r: typeof a): PushPayload => ({
+        title: 'Appointment in 1 hour',
+        body: `${firstName(r.name)} · ${r.preferred_time}`,
+        url: '/admin/appointments',
+        tag: `appt-${r.id}`,
+      });
+      counts.reminders += await claimAndSend(db, 'appointments', 'reminded_at', [a], remind, () => remind(a), counts);
     }
   } catch (e) {
     console.error('Alert sweep failed:', e instanceof Error ? e.message : 'unknown error');

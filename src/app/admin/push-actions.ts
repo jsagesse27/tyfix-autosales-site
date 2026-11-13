@@ -47,5 +47,6 @@ export async function sendTestPush(): Promise<{ ok: boolean; sent: number; subsc
     { title: 'TyFix test alert', body: 'Alerts work on this device.', url: '/admin/settings', tag: 'test' },
     { userId: user.id },
   );
-  return { ok: r.sent > 0, ...r };
+  if (r.error) return { ok: false, sent: 0, subscriptions: 0, error: 'Could not read this device\'s alert settings. Try again.' };
+  return { ok: r.sent > 0, sent: r.sent, subscriptions: r.subscriptions };
 }
