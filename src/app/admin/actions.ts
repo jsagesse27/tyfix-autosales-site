@@ -32,6 +32,8 @@ export async function clearAllCaches() {
   tags.forEach(tag => {
     revalidateTag(tag, 'max');
   });
+  // Home's money: show the sheet as it is now, not after the 5-minute cache.
+  revalidateTag('ledger', { expire: 0 });
   
   // Clear full route cache recursively for the entire public site
   revalidatePath('/', 'layout');

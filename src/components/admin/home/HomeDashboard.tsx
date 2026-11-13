@@ -39,17 +39,17 @@ const shortDay = (key: string) => `${MONTHS[+key.slice(5, 7) - 1]} ${+key.slice(
 /** Counts up to `target` in ~600 ms (ease-out, no overshoot); instant when the viewer asks for less motion. */
 function useCountUp(target: number): number {
   const [value, setValue] = useState(0);
-  const from = useRef(0);
+  const shown = useRef(0); // the value on screen, so a new target starts from it
   useEffect(() => {
     const ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600;
     const start = performance.now();
-    const a = from.current;
+    const a = shown.current;
     let raf = 0;
     const tick = (t: number) => {
       const k = ms ? Math.min(1, (t - start) / ms) : 1;
-      setValue(a + (target - a) * (1 - (1 - k) ** 3));
+      shown.current = a + (target - a) * (1 - (1 - k) ** 3);
+      setValue(shown.current);
       if (k < 1) raf = requestAnimationFrame(tick);
-      else from.current = target;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -197,7 +197,8 @@ export default function HomeDashboard({
         .filter((c) => (c.state === 'in_stock' || c.state === 'in_repair') && (owner === 'all' || c.owner === owner))
         .map((c) => ({ ...c, days: daysOnLot(c, todayKey) }))
     : [];
-  const noPrice = onLot.filter((c) => c.askingPrice === null);
+  // Site price first (what the public sees, and what To list uses), then the sheet's.
+  const noPrice = onLot.filter((c) => !((c.stock && byStock.get(c.stock.toUpperCase())?.price) || c.askingPrice));
 
   // Leads, from Supabase.
   const salesLeads = (leads ?? []).filter((l) => l.status !== LEGACY_STATUS && l.lead_type !== SUBSCRIBER_TYPE);
