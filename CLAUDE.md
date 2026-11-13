@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev      # Next.js dev server (http://localhost:3000)
 npm run build    # Production build
 npm run start    # Serve production build
-npm run lint     # ESLint (eslint-config-next). 88 errors predate Phase 2 (2026-11-12 baseline); add none.
-npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger
+npm run lint     # ESLint (eslint-config-next). 87 errors predate Phase 2 (2026-11-12 baseline); add none.
+npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep
 ```
 
 No test suite exists. The `check:*` scripts are pure self-checks run under bare node
@@ -131,7 +131,7 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   (`check:ledger` carries the collector's own fixture). On 2026-11-12 both readers gave identical
   per-owner figures on the live sheet. **Change a rule only together with those two scripts.**
   `/api/sheet/intake` and `/api/sheet/link` call `revalidateTag('ledger', { expire: 0 })` so a
-  save shows at once. Sheet down = "Sheet unreachable", never a backup number. Sold To (buyer
+  save shows at once; the header's Clear Cache does the same. Sheet down = "Sheet unreachable", never a backup number. Sold To (buyer
   names, phones) is stripped before cars reach the browser. Lot Line bands: 0–20 / 21–30 / 31+
   days. Widget layout and owner filter per admin in `admin_preferences`.
 - **Installable admin.** `public/admin.webmanifest`, scope `/admin` (not `/admin/`: the start URL
@@ -146,8 +146,10 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   with `x-sweep-secret` read from Vault. New leads, one "waiting 15 min" push for leads still new
   and unopened, and a reminder in the hour before each live appointment. Every send claims its
   row first (`alerted_at`, `escalated_at`, `reminded_at`), so runs can't double-send; a claim
-  whose every device failed is released. Payloads carry a first name and the car only; logs carry
-  counts only. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
+  whose every device failed, or whose subscription read or VAPID setup failed, is released. More
+  than 3 new leads (or escalations) in one run become one summary alert. Those decisions and the
+  lock-screen text live in the pure `src/lib/sweep-rules.ts` (`check:sweep`), which Phase 3's
+  Watchtower reuses. Payloads carry a first name and the car only; logs carry counts only. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
 - **Order of the manual steps:** apply migrations `20261112_01`–`_03` before the deploy that ships
   this; set the env vars below in Vercel; deploy; create the two Vault secrets
   (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; then apply `20261112_04`.

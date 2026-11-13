@@ -74,7 +74,20 @@ export const changelogs: ChangelogItem[] = [
         items: [
           {
             action: 'Phone alerts: Turn them on once in Settings on each phone.',
-            explanation: 'Your phone buzzes when a new lead comes in, again if nobody opens it within 15 minutes, and an hour before each appointment. The alert shows only a first name and the car, because anyone can see a lock screen. Newsletter sign-ups do not send alerts.'
+            explanation: 'Your phone buzzes when a new lead comes in, again if nobody opens it within 15 minutes, and an hour before each appointment. The alert shows only a first name and the car, because anyone can see a lock screen. If several leads come in at the same moment, you get one alert saying how many. Newsletter sign-ups do not send alerts.'
+          }
+        ]
+      },
+      {
+        title: '5. Fixes',
+        items: [
+          {
+            action: 'Rescheduling: Customers can now reschedule up until an hour before their appointment.',
+            explanation: 'It was cutting them off four to five hours early because the server was reading appointment times in the wrong time zone. Booking a test drive "today" now goes by New York\'s today too.'
+          },
+          {
+            action: 'Marking a car sold from the Cars list: If the save does not go through, it now says "Not saved".',
+            explanation: 'Before, it could say the car was marked sold on your intake sheet even when nothing was saved. Now the sheet is only written after the sale is saved. Changing a car to Active or Hidden from the list works the same way.'
           }
         ]
       }
