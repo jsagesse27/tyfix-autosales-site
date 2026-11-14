@@ -26,9 +26,12 @@ export default async function AdminHome() {
       .select('id, name, preferred_time, vehicle_interest, status')
       .eq('preferred_date', todayKey)
       .in('status', ['pending', 'confirmed']),
-    supabase.from('vehicles').select('id, stock_number, year, make, model, listing_status, price, photos'),
+    supabase.from('vehicles').select('id, stock_number, year, make, model, listing_status, price, photos:vehicle_photos(id)'),
     supabase.auth.getUser(),
   ]);
+
+  // An empty list here silently marks every car "not on site" and hides To list, so say so.
+  if (vehiclesRes.error) console.error('Home vehicles read failed:', vehiclesRes.error.message);
 
   const userId = userRes.data.user?.id;
   const { data: prefs } = userId

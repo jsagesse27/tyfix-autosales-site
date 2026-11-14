@@ -213,7 +213,7 @@ export default function LeadPanel({
                             className={`h-8 w-8 rounded-full border-4 border-lot-ink ${current ? 'bg-lot-line' : passed ? 'bg-lot-ink' : 'bg-white'}`}
                             aria-hidden="true"
                           />
-                          <span className={`text-[11px] font-bold ${current ? 'text-lot-line' : 'text-lot-ink'}`}>{STATUS_LABELS[s]}</span>
+                          <span className={`max-w-full hyphens-auto px-0.5 text-center text-[11px] font-bold leading-tight ${current ? 'text-lot-line' : 'text-lot-ink'}`}>{STATUS_LABELS[s]}</span>
                         </button>
                       </li>
                     );
