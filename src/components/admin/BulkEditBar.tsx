@@ -7,6 +7,7 @@ import { FEATURED_LABELS } from '@/lib/constants';
 import { formatPrice } from '@/lib/utils';
 import { applyPriceChange, type PriceChange } from '@/lib/bulk-price';
 import type { Vehicle } from '@/lib/types';
+import type { Notice } from './Notices';
 import { clearCacheByKey } from '@/app/admin/actions';
 
 /**
@@ -40,7 +41,7 @@ type Props = {
   selected: Vehicle[];
   onClear: () => void;
   /** Called after any write, with the lines to show the operator. */
-  onDone: (message: string) => void;
+  onDone: (lines: Notice[]) => void;
 };
 
 export default function BulkEditBar({ selected, onClear, onDone }: Props) {
@@ -65,12 +66,12 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
     : [];
   const changes = preview.filter((p) => p.after !== p.v.price);
 
-  const finish = async (lines: string[]) => {
+  const finish = async (lines: (Notice | null)[]) => {
     await clearCacheByKey('vehicles');
     setWorking(false);
     setPanel(null);
     setAmount('');
-    onDone(lines.filter(Boolean).join('\n'));
+    onDone(lines.filter((l): l is Notice => l !== null));
   };
 
   const applyPrice = async () => {
@@ -83,15 +84,15 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
         .then(({ data, error }) => ({ v, error: error?.message ?? (data?.length ? null : NOT_SAVED) }))));
     const failed = results.filter((r) => r.error);
     const saved = results.filter((r) => !r.error).map((r) => r.v);
-    const lines = [
-      saved.length ? `✅ New price saved on ${saved.length} car${saved.length === 1 ? '' : 's'}.` : '',
-      ...failed.map((r) => `❌ ${name(r.v)}: ${r.error}`),
-      skippedLine ? `⚠️ ${skippedLine}` : '',
+    const lines: (Notice | null)[] = [
+      saved.length ? { tone: 'ok', text: `New price saved on ${saved.length} car${saved.length === 1 ? '' : 's'}.` } : null,
+      ...failed.map((r): Notice => ({ tone: 'fail', text: `${name(r.v)}: ${r.error}` })),
+      skippedLine ? { tone: 'warn', text: skippedLine } : null,
     ];
 
     const toSheet = saved.filter((v) => v.stock_number);
     const noStock = saved.filter((v) => !v.stock_number);
-    if (noStock.length) lines.push(`⚠️ Not on the sheet (no stock number): ${noStock.map(name).join(', ')}.`);
+    if (noStock.length) lines.push({ tone: 'warn', text: `Not on the sheet (no stock number): ${noStock.map(name).join(', ')}.` });
     if (toSheet.length) {
       try {
         const res = await fetch('/api/sheet/intake', {
@@ -105,21 +106,21 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
         const appended: unknown[] = data.appended ?? [];
         const synced = updated.filter((u) => u.cells > 0).length;
         const matched = updated.length - synced;
-        lines.push(`Intake sheet: ${synced} synced, ${matched} already matched${
-          appended.length ? `, ${appended.length} added as new rows` : ''}.`);
+        lines.push({ tone: 'ok', text: `Intake sheet: ${synced} synced, ${matched} already matched${
+          appended.length ? `, ${appended.length} added as new rows` : ''}.` });
         for (const sk of (data.skipped ?? []) as { stockNumber: string; reason: string }[]) {
-          lines.push(`⚠️ ${sk.stockNumber || 'a vehicle'}: ${sk.reason}`);
+          lines.push({ tone: 'warn', text: `${sk.stockNumber || 'a vehicle'}: ${sk.reason}` });
         }
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'Could not write to the intake sheet.';
-        lines.push(`❌ Prices are saved, but the intake sheet was not updated: ${reason}`);
+        lines.push({ tone: 'fail', text: `Prices are saved, but the intake sheet was not updated: ${reason}` });
       }
     }
     await finish(lines);
   };
 
   const applyStatus = async (status: 'active' | 'hidden') => {
-    if (!editable.length) return finish([`⚠️ ${skippedLine}`]);
+    if (!editable.length) return finish([{ tone: 'warn', text: skippedLine }]);
     setWorking(true);
     const { data, error } = await supabase.from('vehicles')
       .update({ listing_status: status, updated_at: new Date().toISOString() })
@@ -127,9 +128,9 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
       .select('id');
     const n = data?.length ?? 0;
     await finish([
-      error ? `❌ Status not changed: ${error.message}`
-        : `${n === editable.length ? '✅' : '⚠️'} ${n} of ${editable.length} car${editable.length === 1 ? '' : 's'} set to ${status === 'active' ? 'Active' : 'Hidden'}.${n < editable.length ? ` ${NOT_SAVED}` : ''}`,
-      skippedLine ? `⚠️ ${skippedLine}` : '',
+      error ? { tone: 'fail', text: `Status not changed: ${error.message}` }
+        : { tone: n === editable.length ? 'ok' : 'warn', text: `${n} of ${editable.length} car${editable.length === 1 ? '' : 's'} set to ${status === 'active' ? 'Active' : 'Hidden'}.${n < editable.length ? ` ${NOT_SAVED}` : ''}` },
+      skippedLine ? { tone: 'warn', text: skippedLine } : null,
     ]);
   };
 
@@ -141,8 +142,8 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
       .select('id');
     const n = data?.length ?? 0;
     await finish([
-      error ? `❌ Label not changed: ${error.message}`
-        : `${n === selected.length ? '✅' : '⚠️'} ${label ? `Label "${label}"` : 'Label removed'} on ${n} of ${selected.length} car${selected.length === 1 ? '' : 's'}.${n < selected.length ? ` ${NOT_SAVED}` : ''}`,
+      error ? { tone: 'fail', text: `Label not changed: ${error.message}` }
+        : { tone: n === selected.length ? 'ok' : 'warn', text: `${label ? `Label "${label}"` : 'Label removed'} on ${n} of ${selected.length} car${selected.length === 1 ? '' : 's'}.${n < selected.length ? ` ${NOT_SAVED}` : ''}` },
     ]);
   };
 
@@ -150,7 +151,7 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
     <button
       type="button"
       onClick={() => setPanel(panel === p ? null : p)}
-      className={panel === p ? 'btn-admin !py-2 !px-3 text-sm' : 'btn-admin-outline !py-2 !px-3 text-sm'}
+      className={panel === p ? 'btn-admin !px-3 text-sm' : 'btn-admin-outline !px-3 text-sm'}
     >
       {text}
     </button>
@@ -161,7 +162,7 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
     // window is scrolled to, not at the end of the list.
     // lg:left-64 clears the desktop sidebar (w-64 in admin/layout.tsx).
     <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 right-0 lg:bottom-0 lg:left-64 z-20 p-3 lg:px-6 lg:pb-3">
-      <div className="admin-card !p-3 shadow-lg border border-gray-200 space-y-3 max-w-3xl mx-auto">
+      <div className="admin-card !p-3 shadow-[0_8px_24px_rgba(0,0,0,0.3)] space-y-3 max-w-3xl mx-auto">
         {panel === 'price' && (
           <div className="space-y-3">
             <div className="flex gap-2">
@@ -180,18 +181,18 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
               />
             </div>
             {preview.length > 0 && (
-              <ul className="max-h-48 overflow-y-auto text-sm divide-y divide-gray-50">
+              <ul className="max-h-48 overflow-y-auto text-sm divide-y divide-lot-hair">
                 {preview.map(({ v, after }) => (
                   <li key={v.id} className="flex justify-between gap-3 py-1.5">
-                    <span className="truncate text-gray-700">{name(v)}</span>
-                    <span className="whitespace-nowrap font-bold">
-                      <span className="text-gray-400 font-normal">{formatPrice(v.price)} →</span> {formatPrice(after)}
+                    <span className="truncate text-lot-ink">{name(v)}</span>
+                    <span className="tabular whitespace-nowrap font-bold">
+                      <span className="text-lot-muted font-normal">{formatPrice(v.price)} →</span> {formatPrice(after)}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-            {skippedLine && <p className="text-xs text-amber-700">{skippedLine}</p>}
+            {skippedLine && <p className="text-xs text-[#8a6200]">{skippedLine}</p>}
             <button
               type="button"
               onClick={applyPrice}
@@ -205,10 +206,10 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
 
         {panel === 'status' && (
           <div className="space-y-2">
-            {skippedLine && <p className="text-xs text-amber-700">{skippedLine}</p>}
+            {skippedLine && <p className="text-xs text-[#8a6200]">{skippedLine}</p>}
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={working} onClick={() => applyStatus('active')} className="btn-admin-outline justify-center">✅ Active</button>
-              <button type="button" disabled={working} onClick={() => applyStatus('hidden')} className="btn-admin-outline justify-center">⬜ Hidden</button>
+              <button type="button" disabled={working} onClick={() => applyStatus('active')} className="btn-admin-outline justify-center">Active</button>
+              <button type="button" disabled={working} onClick={() => applyStatus('hidden')} className="btn-admin-outline justify-center">Hidden</button>
             </div>
           </div>
         )}
@@ -223,11 +224,11 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
         )}
 
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-bold mr-auto">{selected.length} selected</span>
+          <span className="tabular text-sm font-bold mr-auto">{selected.length} selected</span>
           {tab('price', 'Price')}
           {tab('status', 'Status')}
           {tab('label', 'Label')}
-          <button type="button" onClick={onClear} disabled={working} className="p-2 text-gray-400 hover:text-gray-900" title="Clear selection">
+          <button type="button" onClick={onClear} disabled={working} className="flex h-11 w-11 items-center justify-center text-lot-muted hover:text-lot-ink" title="Clear selection" aria-label="Clear selection">
             <X size={18} />
           </button>
         </div>

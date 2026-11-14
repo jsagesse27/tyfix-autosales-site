@@ -10,6 +10,7 @@ import type { Vehicle } from '@/lib/types';
 import BillOfSaleModal from '@/components/admin/BillOfSaleModal';
 import { Money } from '@/components/admin/PurchaseFields';
 import BulkEditBar from '@/components/admin/BulkEditBar';
+import Notices, { type Notice } from '@/components/admin/Notices';
 import { clearCacheByKey } from '../actions';
 import { needsListing } from '@/lib/listing';
 
@@ -26,7 +27,7 @@ export default function AdminInventoryPage() {
   const [soldPrompt, setSoldPrompt] = useState<Vehicle | null>(null);
   const [soldPrice, setSoldPrice] = useState(0);
   const [markingSold, setMarkingSold] = useState(false);
-  const [sheetStatus, setSheetStatus] = useState('');
+  const [sheetStatus, setSheetStatus] = useState<Notice[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const supabase = createClient();
@@ -52,6 +53,14 @@ export default function AdminInventoryPage() {
   useEffect(() => { loadVehicles(); }, []);
   // A selection only means something against the list it was made on.
   useEffect(() => { setSelectedIds(new Set()); }, [statusFilter, search]);
+
+  // Escape closes the sold prompt, except mid-write (the scrim and X are disabled then too).
+  useEffect(() => {
+    if (!soldPrompt || markingSold) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSoldPrompt(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [soldPrompt, markingSold]);
 
   const toListCount = vehicles.filter(needsListing).length;
 
@@ -95,7 +104,7 @@ export default function AdminInventoryPage() {
    */
   const onStatusChange = (v: Vehicle, status: string) => {
     if (status !== 'sold' || v.listing_status === 'sold') return updateStatus(v.id, status);
-    setSheetStatus('');
+    setSheetStatus([]);
     setSoldPrice(v.sold_price ?? 0);
     setSoldPrompt(v);
   };
@@ -112,7 +121,7 @@ export default function AdminInventoryPage() {
     }).eq('id', v.id).select('id');
     // Never report a sale (or write the sheet) for a save that did not happen.
     if (saveError || !saved?.length) {
-      setSheetStatus(`❌ Not saved: ${label} is still unsold. Reload and sign in again if this repeats.`);
+      setSheetStatus([{ tone: 'fail', text: `Not saved: ${label} is still unsold. Reload and sign in again if this repeats.` }]);
       setMarkingSold(false);
       setSoldPrompt(null); // the status line sits behind the prompt's overlay
       return;
@@ -127,14 +136,14 @@ export default function AdminInventoryPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not write to the intake sheet.');
       const up = (data.updated ?? [])[0];
-      const lines = [
-        up ? `✅ ${label} marked sold on the intake sheet, row ${up.row}.` : '',
-        ...(data.skipped ?? []).map((sk: { reason: string }) => `⚠️ ${label}: ${sk.reason}`),
-      ].filter(Boolean);
-      setSheetStatus(lines.join('\n'));
+      const lines: Notice[] = [
+        ...(up ? [{ tone: 'ok' as const, text: `${label} marked sold on the intake sheet, row ${up.row}.` }] : []),
+        ...(data.skipped ?? []).map((sk: { reason: string }): Notice => ({ tone: 'warn', text: `${label}: ${sk.reason}` })),
+      ];
+      setSheetStatus(lines);
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Could not write to the intake sheet.';
-      setSheetStatus(`❌ ${label} is marked sold, but the intake sheet was not updated: ${reason}`);
+      setSheetStatus([{ tone: 'fail', text: `${label} is marked sold, but the intake sheet was not updated: ${reason}` }]);
     }
     setMarkingSold(false);
     setSoldPrompt(null);
@@ -159,154 +168,173 @@ export default function AdminInventoryPage() {
     loadVehicles();
   };
 
+  const pill = (active: boolean) =>
+    `min-h-11 shrink-0 rounded-full px-4 text-sm font-bold border ${
+      active ? 'bg-lot-ink text-white border-lot-ink' : 'bg-white text-lot-ink border-lot-hair'
+    }`;
+  const FILTERS = [
+    { id: 'all', label: 'All' },
+    { id: 'active', label: 'Active' },
+    { id: 'hidden', label: 'Hidden' },
+    { id: 'sold', label: 'Sold' },
+  ];
+  const action = 'flex h-11 w-11 items-center justify-center rounded-[6px] text-lot-muted hover:bg-lot-ground hover:text-lot-ink';
+
   return (
     <div className="space-y-6">
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-        <div className="flex gap-3 flex-1 w-full">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <div className="relative flex-1 w-full max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-lot-muted" size={16} aria-hidden="true" />
             <input
               type="text"
-              placeholder="Search vehicles..."
+              placeholder="Search cars, VIN or stock #"
+              aria-label="Search cars"
               className="input-field pl-9 text-sm"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <select
-            className="input-field w-auto text-sm"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="sold">Sold</option>
-            <option value="hidden">Hidden</option>
-            <option value="to-list">To list ({toListCount})</option>
-          </select>
+          <div className="flex gap-2 whitespace-nowrap">
+            <Link href="/admin/inventory/batch" className="btn-admin-outline">
+              <Plus size={16} /> Batch Add
+            </Link>
+            <Link href="/admin/inventory/new" className="btn-admin">
+              <Plus size={16} /> Add Vehicle
+            </Link>
+          </div>
         </div>
-        <div className="flex gap-2 whitespace-nowrap">
-          <Link href="/admin/inventory/batch" className="btn-admin-outline">
-            <Plus size={16} /> Batch Add
-          </Link>
-          <Link href="/admin/inventory/new" className="btn-admin">
-            <Plus size={16} /> Add Vehicle
-          </Link>
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" role="tablist" aria-label="Filter cars">
+          {FILTERS.map((f) => (
+            <button key={f.id} type="button" role="tab" aria-selected={statusFilter === f.id} onClick={() => setStatusFilter(f.id)} className={pill(statusFilter === f.id)}>
+              {f.label}
+            </button>
+          ))}
+          <button type="button" role="tab" aria-selected={statusFilter === 'to-list'} onClick={() => setStatusFilter('to-list')} className={`${pill(statusFilter === 'to-list')} flex items-center gap-1.5`}>
+            {toListCount > 0 && <span className="h-2 w-2 rounded-full bg-light-yellow" aria-hidden="true" />}
+            To list <span className="tabular">({toListCount})</span>
+          </button>
         </div>
       </div>
 
-      {sheetStatus && (
-        <div className="admin-card flex items-start justify-between gap-3 text-sm whitespace-pre-line">
-          <p>{sheetStatus}</p>
-          <button onClick={() => setSheetStatus('')} className="text-gray-400 hover:text-gray-900"><X size={16} /></button>
+      {sheetStatus.length > 0 && (
+        <div className="admin-card flex items-start justify-between gap-3">
+          <Notices lines={sheetStatus} className="flex-1" />
+          <button type="button" onClick={() => setSheetStatus([])} aria-label="Dismiss" className="flex h-11 w-11 shrink-0 items-center justify-center text-lot-muted hover:text-lot-ink">
+            <X size={16} />
+          </button>
         </div>
       )}
 
       {statusFilter === 'to-list' && (
-        <p className="text-sm text-gray-500 -mt-3">Bought cars still hidden from the site because they have no asking price or no photos.</p>
+        <p className="text-sm text-lot-muted -mt-3">Bought cars still hidden from the site because they have no asking price or no photos.</p>
       )}
 
-      {/* Vehicle List */}
+      {/* Car list: one flat panel; hairline rows on phone, a table from md up. */}
       <div className="admin-card !p-0 overflow-hidden">
         {!loading && filtered.length > 0 && (
-          <label className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 text-sm text-gray-600 cursor-pointer select-none">
-            <input type="checkbox" className="w-4 h-4 accent-primary" checked={allSelected} onChange={toggleAll} />
+          <label className="flex min-h-11 items-center gap-3 px-4 py-3 border-b border-lot-hair text-sm text-lot-muted cursor-pointer select-none">
+            <input type="checkbox" className="w-4 h-4 accent-lot-line" checked={allSelected} onChange={toggleAll} />
             Select all {filtered.length} shown
           </label>
         )}
         {loading ? (
-          <div className="p-12 text-center text-gray-400">Loading inventory...</div>
+          <p role="status" className="p-12 text-center text-lot-muted">Loading cars…</p>
         ) : filtered.length === 0 ? (
-          <div className="p-12 text-center text-gray-400">
-            {search || statusFilter !== 'all' ? 'No vehicles match your filters.' : 'No vehicles yet. Add your first vehicle!'}
+          <div className="p-12 text-center text-lot-muted">
+            {search || statusFilter !== 'all' ? 'No cars match these filters.' : 'No cars yet.'}
           </div>
         ) : (
           <div className="overflow-hidden md:overflow-visible">
             <table className="w-full text-sm block md:table">
               <thead className="hidden md:table-header-group">
-                <tr className="text-left text-xs text-gray-400 uppercase border-b border-gray-100 bg-gray-50/50">
-                  <th className="p-3 font-bold">Vehicle</th>
-                  <th className="p-3 font-bold">Price</th>
-                  <th className="p-3 font-bold">Mileage</th>
-                  <th className="p-3 font-bold">Status</th>
-                  <th className="p-3 font-bold">Label</th>
-                  <th className="p-3 font-bold text-right">Actions</th>
+                <tr className="border-b border-lot-hair text-left">
+                  <th className="lot-label p-3">Vehicle</th>
+                  <th className="lot-label p-3">Price</th>
+                  <th className="lot-label p-3">Mileage</th>
+                  <th className="lot-label p-3">Status</th>
+                  <th className="lot-label p-3">Label</th>
+                  <th className="lot-label p-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="block md:table-row-group divide-y divide-gray-100 md:divide-y md:divide-gray-50">
-                {filtered.map((v) => (
-                  <tr key={v.id} className="block md:table-row bg-white md:bg-transparent hover:bg-gray-50/50 border md:border-0 rounded-xl mb-4 md:mb-0 shadow-sm md:shadow-none p-4 md:p-0">
-                    <td className="block md:table-cell p-0 md:p-3 pb-3 md:pb-0 mb-3 md:mb-0 border-b border-gray-50 md:border-0">
+              <tbody className="block md:table-row-group divide-y divide-lot-hair">
+                {filtered.map((v) => {
+                  const car = `${v.year} ${v.make} ${v.model}`;
+                  return (
+                  <tr key={v.id} className="block md:table-row p-4 md:p-0 md:hover:bg-lot-ground">
+                    <td className="block md:table-cell p-0 md:p-3 pb-3 md:pb-0 mb-3 md:mb-0 border-b border-lot-hair md:border-0">
                       <div className="flex items-center gap-3">
                         <input
                           type="checkbox"
-                          className="w-5 h-5 md:w-4 md:h-4 shrink-0 accent-primary"
+                          className="w-5 h-5 md:w-4 md:h-4 shrink-0 accent-lot-line"
                           checked={selectedIds.has(v.id)}
                           onChange={() => toggle(v.id)}
-                          aria-label={`Select ${v.year} ${v.make} ${v.model}`}
+                          aria-label={`Select ${car}`}
                         />
                         {v.photos && v.photos.length > 0 ? (
-                          <img src={getOptimizedImageUrl(v.photos.sort((a, b) => a.sort_order - b.sort_order)[0].public_url)} alt="" className="w-14 h-10 rounded-md object-cover" />
+                          <img src={getOptimizedImageUrl(v.photos.sort((a, b) => a.sort_order - b.sort_order)[0].public_url)} alt="" className="w-14 h-10 rounded-[6px] object-cover" />
                         ) : (
-                          <div className="w-14 h-10 rounded-md bg-gray-100 flex items-center justify-center text-gray-300 text-xs">No img</div>
+                          <div className="w-14 h-10 rounded-[6px] border border-lot-hair bg-lot-ground flex items-center justify-center text-lot-muted text-[10px]">No photo</div>
                         )}
                         <div>
-                          <p className="font-bold text-gray-900">{v.year} {v.make} {v.model}</p>
-                          {v.stock_number && <p className="text-xs text-gray-400">Stock #{v.stock_number}</p>}
+                          <p className="font-bold text-lot-ink">{car}</p>
+                          {v.stock_number && <p className="text-xs text-lot-muted">Stock #{v.stock_number}</p>}
                         </div>
                       </div>
                     </td>
-                    <td className="flex md:table-cell items-center justify-between p-1 md:p-3 font-bold text-gray-900">
-                      <span className="md:hidden text-xs text-gray-400 uppercase font-normal">Price</span>
+                    <td className="flex md:table-cell items-center justify-between p-1 md:p-3 font-bold text-lot-ink tabular">
+                      <span className="md:hidden lot-label">Price</span>
                       {formatPrice(v.price)}
                     </td>
-                    <td className="flex md:table-cell items-center justify-between p-1 md:p-3 text-gray-600">
-                      <span className="md:hidden text-xs text-gray-400 uppercase font-normal">Mileage</span>
+                    <td className="flex md:table-cell items-center justify-between p-1 md:p-3 text-lot-ink tabular">
+                      <span className="md:hidden lot-label">Mileage</span>
                       {formatMileage(v.mileage)} mi
                     </td>
                     <td className="flex md:table-cell items-center justify-between p-1 md:p-3">
-                      <span className="md:hidden text-xs text-gray-400 uppercase font-normal">Status</span>
+                      <span className="md:hidden lot-label">Status</span>
                       <select
-                        className="text-sm md:text-xs font-bold rounded-full px-2 py-1 md:px-2 md:py-1 border-0 cursor-pointer bg-transparent text-right md:text-left -mr-2 md:mr-0"
+                        className="input-field !w-auto !py-2 min-h-11 text-sm font-bold cursor-pointer"
                         value={v.listing_status}
                         onChange={(e) => onStatusChange(v, e.target.value)}
+                        aria-label={`Status for ${car}`}
                       >
-                        <option value="active">✅ Active</option>
-                        <option value="sold">🔴 Sold</option>
-                        <option value="hidden">⬜ Hidden</option>
+                        <option value="active">Active</option>
+                        <option value="hidden">Hidden</option>
+                        <option value="sold">Sold</option>
                       </select>
                     </td>
                     <td className="flex md:table-cell items-center justify-between p-1 md:p-3">
-                      <span className="md:hidden text-xs text-gray-400 uppercase font-normal">Label</span>
+                      <span className="md:hidden lot-label">Label</span>
                       {v.featured_label ? (
                         <span className="badge badge-featured">{v.featured_label}</span>
                       ) : (
-                        <span className="text-gray-300">—</span>
+                        <span className="text-lot-muted">—</span>
                       )}
                     </td>
-                    <td className="flex md:table-cell items-center justify-between md:justify-end p-1 md:p-3 border-t border-gray-50 md:border-0 mt-3 md:mt-0 pt-3 md:pt-3">
-                      <span className="md:hidden text-xs text-gray-400 uppercase font-normal">Actions</span>
-                      <div className="flex items-center justify-end gap-1">
-                        <Link href={`/vehicles/${v.id}`} target="_blank" className="p-2 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100" title="View on site">
+                    <td className="flex md:table-cell items-center justify-between md:justify-end p-1 md:p-3 border-t border-lot-hair md:border-0 mt-3 md:mt-0 pt-3 md:pt-3">
+                      <span className="md:hidden lot-label">Actions</span>
+                      <div className="flex items-center justify-end gap-0">
+                        <Link href={`/vehicles/${v.id}`} target="_blank" className={action} title="View on site" aria-label={`View ${car} on site`}>
                           <Eye size={16} />
                         </Link>
-                        <Link href={`/admin/inventory/${v.id}`} className="p-2 text-gray-400 hover:text-primary rounded-lg hover:bg-gray-100" title="Edit">
+                        <Link href={`/admin/inventory/${v.id}`} className={action} title="Edit" aria-label={`Edit ${car}`}>
                           <Pencil size={16} />
                         </Link>
-                        <button onClick={() => duplicateVehicle(v)} className="p-2 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100" title="Duplicate">
+                        <button type="button" onClick={() => duplicateVehicle(v)} className={action} title="Duplicate" aria-label={`Duplicate ${car}`}>
                           <Copy size={16} />
                         </button>
-                        <button onClick={() => deleteVehicle(v.id)} className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50" title="Delete">
+                        <button type="button" onClick={() => deleteVehicle(v.id)} className={action} title="Delete" aria-label={`Delete ${car}`}>
                           <Trash2 size={16} />
                         </button>
-                        <button onClick={() => setSelectedVehicleForBill(v)} className="p-2 text-gray-400 hover:text-green-500 rounded-lg hover:bg-green-50 ml-2" title="Generate Bill of Sale">
+                        <button type="button" onClick={() => setSelectedVehicleForBill(v)} className={action} title="Generate Bill of Sale" aria-label={`Bill of sale for ${car}`}>
                           <FileText size={16} />
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -317,25 +345,26 @@ export default function AdminInventoryPage() {
         <BulkEditBar
           selected={selected}
           onClear={() => setSelectedIds(new Set())}
-          onDone={(message) => { setSheetStatus(message); setSelectedIds(new Set()); loadVehicles(); }}
+          onDone={(lines) => { setSheetStatus(lines); setSelectedIds(new Set()); loadVehicles(); }}
         />
       )}
 
       {/* Room under the last row so the fixed bulk bar never covers it. */}
-      <p className={`text-xs text-gray-400 text-center ${selected.length > 0 ? 'pb-72' : ''}`}>{filtered.length} vehicle{filtered.length !== 1 ? 's' : ''}</p>
-      
+      <p className={`text-xs text-lot-muted tabular text-center ${selected.length > 0 ? 'pb-72' : ''}`}>{filtered.length} car{filtered.length !== 1 ? 's' : ''}</p>
+
       {soldPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4">
+        <div className="fixed inset-0 z-40 flex items-end lg:items-center lg:justify-center" role="dialog" aria-modal="true" aria-label="Mark sold">
+          <button type="button" aria-label="Close" disabled={markingSold} className="absolute inset-0 bg-black/40" onClick={() => setSoldPrompt(null)} />
+          <div className="relative w-full space-y-4 rounded-t-[6px] bg-white p-4 pb-[calc(16px+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.25)] lg:max-w-md lg:rounded-[6px]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold">Mark sold on the sheet too?</h2>
-                <p className="text-sm text-gray-500">
+                <h2 className="font-bold">Mark sold on the sheet too?</h2>
+                <p className="text-sm text-lot-muted">
                   {soldPrompt.year} {soldPrompt.make} {soldPrompt.model}
                   {soldPrompt.stock_number ? ` · Stock #${soldPrompt.stock_number}` : ''}
                 </p>
               </div>
-              <button onClick={() => setSoldPrompt(null)} disabled={markingSold} className="text-gray-400 hover:text-gray-900 p-1">
+              <button type="button" onClick={() => setSoldPrompt(null)} disabled={markingSold} aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center text-lot-muted">
                 <X size={20} />
               </button>
             </div>
