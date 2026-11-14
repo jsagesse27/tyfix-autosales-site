@@ -87,7 +87,7 @@ export async function POST(req: Request) {
       .is('alerted_at', null)
       .order('created_at', { ascending: true })
       .limit(BATCH);
-    // A failed read is an outage, not "nothing to send": the catch answers 500 so cron history shows it.
+    // A failed read is an outage, not "nothing to send": the catch answers 500 (seen in net._http_response, not in cron history, which only records the queued request).
     if (freshErr) throw freshErr;
     counts.newLeads = await claimAndSend(
       db, 'leads', 'alerted_at', fresh ?? [],
