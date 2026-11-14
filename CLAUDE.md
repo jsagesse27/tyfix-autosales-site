@@ -161,7 +161,8 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   than 3 new leads (or escalations) in one run become one summary alert. Those decisions and the
   lock-screen text live in the pure `src/lib/sweep-rules.ts` (`check:sweep`), which Phase 3's
   Watchtower reuses. Payloads carry a first name and the car only; logs carry counts only. A failed
-  database read answers 500 (never `ok` with zero counts), so an outage shows in `cron.job_run_details`. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
+  database read answers 500 (never `ok` with zero counts), which lands in `net._http_response` (kept 6 hours). Not in `cron.job_run_details`: the job
+  only queues the request through `pg_net`, so it says `succeeded` whatever the sweep answers. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
 - **Order of the manual steps:** apply migrations `20261112_01`–`_03` before the deploy that ships
   this; set the env vars below in Vercel; deploy; create the two Vault secrets
   (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; then apply `20261112_04`.
