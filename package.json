@@ -16,7 +16,10 @@
     "check:ledger": "node --experimental-strip-types --no-warnings src/lib/ledger-rules.selfcheck.mts",
     "check:sweep": "node --experimental-strip-types --no-warnings src/lib/sweep-rules.selfcheck.mts",
     "check:vehicle-payload": "node --experimental-strip-types --no-warnings src/lib/vehicle-payload.selfcheck.mts",
-    "check:batch-rows": "node --experimental-strip-types --no-warnings src/lib/batch-rows.selfcheck.mts"
+    "check:batch-rows": "node --experimental-strip-types --no-warnings src/lib/batch-rows.selfcheck.mts",
+    "check:canon": "node --experimental-strip-types --no-warnings src/lib/canon.selfcheck.mts",
+    "check:ask": "node --experimental-strip-types --no-warnings src/lib/ask/engine.selfcheck.mts",
+    "check:watch": "node --experimental-strip-types --no-warnings src/lib/watch/rules.selfcheck.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.54",

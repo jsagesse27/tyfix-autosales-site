@@ -28,7 +28,7 @@ import { JWT } from 'google-auth-library';
 const SHEET_ID = '1Fkv-leo88D4WbBTcjn14pV3kuHkYpjs3FQL2MVqsjdE';
 const SHEET_NAME = 'Copy of car intake';
 const SCOPES = ['https://www.googleapis.com/auth/spreadsheets'];
-const API = 'https://sheets.googleapis.com/v4/spreadsheets';
+export const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 
 export const STOCK_HEADER = 'Stock #';
 
@@ -46,7 +46,8 @@ export type IntakeRow = {
   stockNumber: string;
 };
 
-function client(): JWT {
+/** The service-account client; also used by the Jason feed (jason-feed.ts). */
+export function client(): JWT {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
   if (!raw) {
     throw new Error(

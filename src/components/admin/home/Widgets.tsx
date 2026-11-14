@@ -15,6 +15,7 @@ type Props = {
   leads: HomeLead[] | null;
   vehicles: HomeVehicle[];
   todayKey: string;
+  monthlyBar: number | null;
 };
 
 const SHEET_DOWN = <p className="text-sm text-lot-muted">Sheet unreachable, try again shortly.</p>;
@@ -31,28 +32,19 @@ export default function Widget({ id, ...p }: Props & { id: WidgetId }) {
       return <Days {...p} />;
     case 'funnel':
       return <Funnel {...p} />;
+    case 'bar':
+      return <MonthlyBar {...p} />;
   }
 }
-
-/** Sources are free text with many spellings; fold on a sorted token set, as the JOVIS report does. */
-const sourceKey = (s: string | null) => (s ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ') || '(none)';
 
 function Sources({ cars, owner, range }: Props) {
   if (!cars) return SHEET_DOWN;
   const sold = soldIn(cars, owner, range.from, range.to);
   if (!sold.length) return <p className="text-sm text-lot-muted">No sales in {range.label}.</p>;
-  type Group = { names: Map<string, number>; cars: typeof sold };
-  const groups = new Map<string, Group>();
-  for (const c of sold) {
-    const k = sourceKey(c.source);
-    const g: Group = groups.get(k) ?? { names: new Map(), cars: [] };
-    g.names.set(c.source ?? '(none)', (g.names.get(c.source ?? '(none)') ?? 0) + 1);
-    g.cars.push(c);
-    groups.set(k, g);
-  }
-  const rows = [...groups.values()]
-    .map((g) => ({ name: [...g.names].sort((a, b) => b[1] - a[1])[0][0], ...summarizeSales(g.cars) }))
-    .sort((a, b) => b.profit - a.profit);
+  // Sources arrive already folded into their groups (canon.ts), so group on the name as is.
+  const groups = new Map<string, typeof sold>();
+  for (const c of sold) groups.set(c.source ?? '(none)', [...(groups.get(c.source ?? '(none)') ?? []), c]);
+  const rows = [...groups].map(([name, list]) => ({ name, ...summarizeSales(list) })).sort((a, b) => b.profit - a.profit);
   return (
     <table className="w-full text-sm">
       <thead>
@@ -200,6 +192,39 @@ function Funnel({ leads, range }: Props) {
         ))}
       </ol>
       <p className="mt-2 text-xs text-lot-muted">By each lead&apos;s current stage. Lost leads count as new only.</p>
+    </div>
+  );
+}
+
+/** Ty's profit this month against his monthly bar. Always Ty's: the bar is the dealership's rent and payroll. */
+function MonthlyBar({ cars, monthlyBar, todayKey }: Props) {
+  if (monthlyBar === null) {
+    return (
+      <p className="text-sm text-lot-muted">
+        No bar set. <Link href="/admin/settings" className="font-bold text-lot-line">Set it in Settings</Link>.
+      </p>
+    );
+  }
+  if (!cars) return SHEET_DOWN;
+  const profit = summarizeSales(soldIn(cars, 'Ty', `${todayKey.slice(0, 7)}-01`, todayKey)).profit;
+  const share = monthlyBar > 0 ? Math.max(0, Math.min(1, profit / monthlyBar)) : 1;
+  const left = monthlyBar - profit;
+  return (
+    <div>
+      <p className="tabular text-[28px] font-bold leading-tight">
+        {usd(profit)} <span className="text-base text-lot-muted">of {usd(monthlyBar)}</span>
+      </p>
+      <div
+        className="mt-2 h-2.5 rounded-full bg-lot-ground"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={monthlyBar}
+        aria-valuenow={Math.max(0, profit)}
+        aria-label="Profit this month against the monthly bar"
+      >
+        <div className={`h-2.5 rounded-full ${left <= 0 ? 'bg-light-green' : 'bg-lot-line'}`} style={{ width: `${share * 100}%` }} />
+      </div>
+      <p className="mt-1 text-xs text-lot-muted">{left <= 0 ? `Cleared by ${usd(-left)}.` : `${usd(left)} to go this month.`}</p>
     </div>
   );
 }

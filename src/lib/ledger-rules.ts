@@ -4,6 +4,7 @@
 // same sheet. Change a rule here only together with those two.
 // Pure, no app imports: `npm run check:ledger`.
 import { addDaysKey } from './ny-time.ts';
+import { canonMake, canonSource } from './canon.ts';
 
 export class LedgerHeaderError extends Error {}
 
@@ -32,11 +33,15 @@ export type LedgerCar = {
   row: number;
   stock: string | null;
   year: string | null;
+  /** Lowercase canonical make (canon.ts), so "chevy" and "Chevrolet" are one make. */
   make: string;
   model: string | null;
   /** Trimmed sheet label; blank means Ty. */
   owner: string;
+  /** Canonical source group (canon.ts). */
   source: string | null;
+  /** The source as typed on the sheet. Server-only: one row once held a phone number. */
+  sourceRaw: string | null;
   purchaseDate: string | null;
   totalIntoCar: number | null;
   askingPrice: number | null;
@@ -167,10 +172,11 @@ export function parseLedger(grid: string[][]): { cars: LedgerCar[]; drops: Recor
       row: i + 2,
       stock: text(cell('stock')),
       year: text(cell('year')),
-      make,
+      make: canonMake(make),
       model: text(cell('model')),
       owner: text(cell('owner')) ?? 'Ty',
-      source: text(cell('source')),
+      source: canonSource(cell('source')),
+      sourceRaw: text(cell('source')),
       purchaseDate: date('purchaseDate'),
       totalIntoCar: money('totalIntoCar'),
       askingPrice: money('askingPrice'),
@@ -217,8 +223,15 @@ export function parseLedger(grid: string[][]): { cars: LedgerCar[]; drops: Recor
 
 export type OwnerFilter = 'Ty' | 'Suave' | 'all';
 
-/** What the summaries need: a car without Sold To, so the browser can run them too. */
-export type CarFacts = Omit<LedgerCar, 'soldTo'>;
+/** What the summaries need: a car without Sold To or the raw source, so the browser can run them too. */
+export type CarFacts = Omit<LedgerCar, 'soldTo' | 'sourceRaw'>;
+
+/** Drops the two server-only fields before a car reaches the browser or the model. */
+export const toFacts = ({ soldTo: _soldTo, sourceRaw: _sourceRaw, ...c }: LedgerCar): CarFacts => {
+  void _soldTo;
+  void _sourceRaw;
+  return c;
+};
 
 const forOwner = <T extends CarFacts>(cars: T[], owner: OwnerFilter): T[] => (owner === 'all' ? cars : cars.filter((c) => c.owner === owner));
 

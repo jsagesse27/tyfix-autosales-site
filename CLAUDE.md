@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev      # Next.js dev server (http://localhost:3000)
 npm run build    # Production build
 npm run start    # Serve production build
-npm run lint     # ESLint (eslint-config-next). 87 errors predate Phase 2 (2026-11-12 baseline); add none.
-npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep | check:vehicle-payload | check:batch-rows
+npm run lint     # ESLint (eslint-config-next). 80 errors predate Phase 3 (2026-11-14 baseline); add none.
+npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep | check:vehicle-payload | check:batch-rows | check:canon | check:ask | check:watch
 ```
 
 No test suite exists. The `check:*` scripts are pure self-checks run under bare node
@@ -168,6 +168,71 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   this; set the env vars below in Vercel; deploy; create the two Vault secrets
   (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; then apply `20261112_04`.
 
+### Admin overhaul, Phase 3 (2026-11-14): Ask, Watchtower, the Jason feed
+
+Plan: `JOVIS/plans/2026-11-08-tyfix-admin-phase-3.md`. Migrations `20261113_02_watchtower`
+(apply before the deploy) and `20261113_03_watchtower_retention` (after `_02`).
+
+- **Makes and sources are folded at read time** in `ledger-rules.ts` through `src/lib/canon.ts`
+  (`check:canon`); the sheet is never rewritten. `canonMake` is a copy of JOVIS
+  `scripts/stock_match.py` `MAKE_ALIASES`: change both together. `canonSource` holds the source
+  groups Suave confirmed 2026-11-08; an unknown spelling passes through title-cased, with
+  "wholesaler" read as "wholesale". `make` is lowercase; `displayMake()` puts the capitals back
+  on screen (`carName`). The raw source stays on the server as `sourceRaw`: one sheet row once
+  held a phone number. `toFacts()` drops `soldTo` and `sourceRaw` before a car reaches the
+  browser, the model, or the snapshot.
+- **Ledger snapshot.** Every good sheet read (at most one per 5 minutes, the cache) overwrites the
+  one-row `ledger_snapshot`. When the sheet throws, `getLedger()` returns the snapshot with
+  `source: 'snapshot'`, and Home and Ask say "From the last good copy, <time>". No snapshot
+  either = the old "Sheet unreachable".
+- **Ask** (`/admin/ask`, Home's question box, `POST /api/ask`). The model never writes SQL: it
+  fills in a lookup (`src/lib/ask/engine.ts`, zod `lookupSchema`: filter, group by up to two
+  fields, count/sum/avg/median/min/max, sort, limit at most 50) and `runLookup()` runs it in
+  memory (`check:ask`). Fields outside the vocabulary are refused, and the model says it can't
+  answer that yet. Cars default to Ty's. **Leads reach Ask only as named columns**
+  (`toAskLeads`): type, status, month, weekday, the linked vehicle's make and model, hours to
+  first call or text, lost reason (capped at 80 characters). Never names, phones, emails,
+  `message`, `notes`, `extra_data`, `vehicle_of_interest` or `lead_activity.body`. Every answer
+  shows the tool's rows as a table, and a chart for 3 to 24 groups. Admins only, 30 questions per
+  10 minutes per admin, Gemini first (`getModel({ prefer: 'gemini' })`). Conversations are not
+  stored.
+- **Watchtower** (`src/lib/watch/`), run at the end of the minute sweep in its own try/catch.
+  Pure rules in `rules.ts` (`check:watch`); `run.ts` claims each event's key in `watch_events`
+  (`ON CONFLICT DO NOTHING`), then sends unsent ones through `pushPlan()`/`shouldRelease()`.
+  | Rule | Fires | Key |
+  |---|---|---|
+  | Aging | a car still owned at day 30, 45 or 60 (window 7 days) | `age:<stock>:<30\|45\|60>` |
+  | Lead a day old | status new, no logged activity, 24 h after creation | `lead24:<id>` |
+  | Overdue follow-up | `next_follow_up_at` passed by 24 h, not sold/lost/closed | `followup:<id>:<date>` |
+  | No-show | 2 h past a pending or confirmed appointment | `noshow:<id>` |
+  | Sold, no price | site `sold` with no `sold_price`, or a sheet sale with no profit, within 14 days of the sale date | `noprice:<stock>` |
+  | Bought, not listed | `needsListing()` on day 3 to 9 after purchase | `unlisted:<stock>` |
+  | Below the floor | price minus Total Into Car under `profit_floor`, first 90 days | `floor:<stock>:<price>` |
+  Every rule fires only inside a window shorter than the 120-day prune, so a pruned key can never
+  match again. Newsletter sign-ups never alert. **Quiet hours:** rule alerts wait 9 pm to 8 am New
+  York (stored with `sent_at` null, sent at 8 am, dropped if older than 18 hours); lead rules
+  push any time. **The first pass after deploy seeds itself:** with `watch_events` empty it claims
+  everything already true without sending, plus a `seeded:` marker. Aging pushes at 30 and Home's
+  red band at 31+ are different on purpose.
+- **Briefs.** Monday from 8 am New York (`brief:weekly:<YYYY-Www>`) and the 1st
+  (`brief:monthly:<YYYY-MM>`), Ty's cars only, saved in `briefs`, read on `/admin/brief`. The
+  rules compute every number and write a template; the model only rewords it, and its version is
+  thrown away for the template if it contains any number the template doesn't. Empty settings
+  give "Set your monthly bar in Settings".
+- **Business numbers** (Settings card, `saveBusinessSettings` in `admin/home-actions.ts`): one
+  shared `business_settings` row, `monthly_bar` and `profit_floor` in whole dollars. Home's
+  "Monthly bar" widget reads it.
+- **The Jason feed** (`src/lib/jason-feed.ts`): each sent alert and brief is appended to the
+  "TyFix Watchtower" sheet in TyFix's Drive (`Date | Kind | Title | Text`) with the existing
+  service account, `valueInputOption=RAW` so no text can become a formula. Rows carry each
+  event's `jason` text, built without names, sources, buyers or VINs (the Lot cut the Grokbot
+  Lot bot already follows); the brief's best-source line is left out. Unset
+  `JASON_FEED_SHEET_ID` = silent no-op. The sweep has `maxDuration = 60` for the sheet read and
+  the brief's model call.
+- **Order of the manual steps:** apply `20261113_02`; set `JASON_FEED_SHEET_ID` in Vercel (after
+  creating the sheet and sharing it with the service account's email as Editor and the Jason
+  bots as Viewer); deploy; apply `20261113_03`; set the two business numbers in Settings.
+
 ## Environment variables
 
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (also the encryption seed), `GROQ_API_KEY`, `GEMINI_API_KEY`, `CEREBRAS_API_KEY`, `RESEND_API_KEY`, Turnstile keys, `GOOGLE_SERVICE_ACCOUNT_JSON`.
@@ -177,6 +242,9 @@ address), generated with `npx web-push generate-vapid-keys`, and `ALERT_SWEEP_SE
 (`openssl rand -hex 32`, the same value as the Vault secret `alert_sweep_secret`). Without the
 VAPID keys the Alerts switch says alerts are not set up; without the sweep secret the sweep
 answers 401.
+
+Phase 3 adds `JASON_FEED_SHEET_ID`, the id of the "TyFix Watchtower" sheet. Optional: without it
+the Jason feed is off and everything else works.
 
 ### Intake sheet (`src/lib/intake-sheet.ts`, `src/app/api/sheet/`)
 
