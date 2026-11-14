@@ -157,8 +157,8 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
   );
 
   return (
-    // Fixed, not sticky: <main> has overflow-y-auto but the window does the
-    // scrolling, so sticky would pin to main and sit below the last row.
+    // Fixed, not sticky: it must sit above the phone bottom bar wherever the
+    // window is scrolled to, not at the end of the list.
     // lg:left-64 clears the desktop sidebar (w-64 in admin/layout.tsx).
     <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 right-0 lg:bottom-0 lg:left-64 z-20 p-3 lg:px-6 lg:pb-3">
       <div className="admin-card !p-3 shadow-lg border border-gray-200 space-y-3 max-w-3xl mx-auto">

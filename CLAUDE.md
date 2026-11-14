@@ -93,7 +93,7 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   option: hidden cars with no price or no photos, with a count. Row checkboxes plus "Select all
   shown" (the filtered list; the selection clears when the filter or search changes) open
   `BulkEditBar.tsx`, fixed to the bottom of the screen right of the sidebar, and above the phone bottom bar (`fixed`, not
-  `sticky`: `<main>` is `overflow-y-auto` but the window scrolls, so sticky would pin to `main`). **Price** (set, raise or lower by
+  `sticky`, so it stays above the bottom bar wherever the window is scrolled). **Price** (set, raise or lower by
   dollars or percent, preview of every before → after) saves one update per car, then posts the
   changed cars that have a stock number to `/api/sheet/intake`, so the sheet's Asking Price
   follows; a stock number not yet on the sheet gets appended, exactly as a single-car save does.
@@ -111,7 +111,10 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
 
 - **Shell.** `admin/layout.tsx` is a server component (manifest, Apple web app, theme colour)
   around the client `AdminShell.tsx` (session lock, timeout, cache clear, sign-out, leads badge).
-  Nav lives in `admin/nav.ts`; `activeItem()` picks the longest matching href. Phones get
+  Nav lives in `admin/nav.ts`; `activeItem()` picks the longest matching href. **The window
+  scrolls, never `<main>`** (`overflow-x-clip`, not `overflow-y-auto`): a second scroller made
+  iPhone swipes stall unless they started in the right spot (fixed 2026-11-13). `admin/loading.tsx`
+  shows a skeleton the instant a tab is tapped, because Home's sheet read takes seconds. Phones get
   `BottomBar.tsx` (Home, Leads, Buy, Cars, More sheet). **Lot Line** styles apply only inside the
   `.lot` root (`globals.css`), so the public site is untouched and admin pages not rebuilt pick
   the look up through `admin-card`, `btn-admin` and `input-field`. Tokens: `--color-lot-*` and

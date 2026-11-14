@@ -147,8 +147,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </div>
         </header>
 
-        {/* Page content. Phone padding clears the bottom bar. */}
-        <main className="flex-1 overflow-y-auto p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-6">
+        {/* Page content. Phone padding clears the bottom bar. The page scrolls, not main:
+            overflow-y-auto here made main a second (sideways) scroller that swallowed iPhone swipes. */}
+        <main className="min-w-0 flex-1 overflow-x-clip p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:p-6">
           {children}
         </main>
       </div>
