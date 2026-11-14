@@ -239,7 +239,7 @@ export default function LeadPanel({
                   />
                   <div className="flex gap-2">
                     <button type="button" className="btn-admin" disabled={busy || !lostReason.trim()} onClick={() => changeStatus('lost', lostReason)}>
-                      Mark lost
+                      {busy ? 'Saving…' : 'Mark lost'}
                     </button>
                     <button type="button" className="btn-admin-outline" onClick={() => setLostOpen(false)}>
                       Cancel
