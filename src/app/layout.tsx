@@ -59,6 +59,7 @@ export const metadata: Metadata = {
 
 import ChatBot from "@/components/public/ChatBot";
 import LoadingScreen from "@/components/public/LoadingScreen";
+import PublicOnly from "@/components/public/PublicOnly";
 import { GTMHead, GTMBody, GA4Script } from "@/components/analytics/GoogleTagManager";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import { Analytics } from "@vercel/analytics/react";
@@ -74,15 +75,21 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable}>
       <head>
-        <GTMHead />
-        <GA4Script />
-        <MetaPixel />
+        <PublicOnly>
+          <GTMHead />
+          <GA4Script />
+          <MetaPixel />
+        </PublicOnly>
       </head>
       <body className="min-h-screen antialiased" suppressHydrationWarning>
-        <GTMBody />
-        <LoadingScreen />
+        <PublicOnly>
+          <GTMBody />
+          <LoadingScreen />
+        </PublicOnly>
         {children}
-        <ChatBot />
+        <PublicOnly>
+          <ChatBot />
+        </PublicOnly>
         <Analytics />
         <SpeedInsights />
       </body>

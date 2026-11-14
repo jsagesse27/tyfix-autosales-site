@@ -31,7 +31,8 @@ export const LIGHT_BG: Record<Light, string> = {
 export function carLine(lead: InboxLead): string {
   const v = lead.vehicle;
   if (v) return [[v.year, v.make, v.model].filter(Boolean).join(' '), v.stock_number].filter(Boolean).join(' · ');
-  return lead.vehicle_of_interest || '';
+  // The TRADE-IN chip already says it; the row has no room to repeat it.
+  return (lead.vehicle_of_interest || '').replace(/^trade-in:\s*/i, '');
 }
 
 /** What the follow-up line says, matched to the lead's light. */
@@ -41,7 +42,7 @@ export function followUpText(lead: InboxLead, now: Date): string {
   if (!lead.next_follow_up_at) return lead.status === 'lost' ? 'Lost, no follow-up' : 'No follow-up set';
   const due = new Date(lead.next_follow_up_at);
   const light = leadLight(lead, now);
-  if (light === 'red') return `Overdue · ${fmtDay(due)} ${fmtTime(due)}`;
+  if (light === 'red') return `Overdue since ${fmtDay(due)} ${fmtTime(due)}`;
   if (light === 'yellow') return `Today ${fmtTime(due)}`;
   return nyDateKey(due) === addDaysKey(nyDateKey(now), 1) ? `Tomorrow ${fmtTime(due)}` : `${fmtDay(due)} ${fmtTime(due)}`;
 }

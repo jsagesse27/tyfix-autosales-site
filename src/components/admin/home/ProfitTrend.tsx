@@ -143,21 +143,24 @@ export default function ProfitTrend({
         </div>
       )}
 
-      <table className="sr-only">
-        <caption>Running profit by day</caption>
-        <thead>
-          <tr><th>Day</th><th>{label}</th><th>{prevLabel}</th></tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: span + 1 }, (_, i) => (
-            <tr key={i}>
-              <td>{dayLabel(i)}</td>
-              <td>{i < current.length ? usd(current[i]) : ''}</td>
-              <td>{i < previous.length ? usd(previous[i]) : ''}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* sr-only on the div: a <table> ignores the 1px height and stretches the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>Running profit by day</caption>
+          <thead>
+            <tr><th>Day</th><th>{label}</th><th>{prevLabel}</th></tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: span + 1 }, (_, i) => (
+              <tr key={i}>
+                <td>{dayLabel(i)}</td>
+                <td>{i < current.length ? usd(current[i]) : ''}</td>
+                <td>{i < previous.length ? usd(previous[i]) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

@@ -10,6 +10,7 @@ import {
 import { leadLight, LEGACY_STATUS, SUBSCRIBER_TYPE } from '@/lib/lead-rules';
 import { addDaysKey, parseTime12 } from '@/lib/ny-time';
 import { needsListing } from '@/lib/listing';
+import { carOf } from '@/lib/sweep-rules';
 import { saveHomePrefs } from '@/app/admin/home-actions';
 import Bullet from '@/components/admin/Bullet';
 import AlertsToggle from '@/components/admin/AlertsToggle';
@@ -225,7 +226,7 @@ export default function HomeDashboard({
         key: `l${l.id}`,
         dot: l.light === 'red' ? 'bg-light-red' : 'bg-light-yellow',
         href: `/admin/leads?lead=${l.id}`,
-        text: `Call ${l.name}${l.vehicle_of_interest ? ` about ${l.vehicle_of_interest}` : ''}`,
+        text: [`Call ${l.name}`, carOf({ ...l, vehicle: null })].filter(Boolean).join(' about '),
         note: l.light === 'red' ? 'overdue' : 'due today',
       })),
     ...[...appointments]
