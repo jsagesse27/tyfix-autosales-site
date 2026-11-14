@@ -33,5 +33,16 @@ SELECT cron.schedule(
   $$
 );
 
+-- pg_cron never prunes its run history (Supabase docs, cron quickstart): at one run a
+-- minute that is ~525,000 rows a year, and a huge table can break a Postgres upgrade.
+-- Keep 7 days. Applied by Suave 2026-11-13.
+SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'job-run-details-cleanup';
+
+SELECT cron.schedule(
+  'job-run-details-cleanup',
+  '0 0 * * *',
+  $$ DELETE FROM cron.job_run_details WHERE end_time < now() - interval '7 days' $$
+);
+
 -- Verify
-SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'tyfix-alert-sweep';
+SELECT jobname, schedule, active FROM cron.job WHERE jobname IN ('tyfix-alert-sweep', 'job-run-details-cleanup');
