@@ -49,7 +49,10 @@ export async function uploadVehiclePhoto(supabase: Supabase, vehicleId: string, 
  * Nothing here is allowed to fail silently: a sheet write that says nothing
  * is indistinguishable from one that worked.
  */
-export async function writeToIntakeSheet(vehicleIds: string[]): Promise<{ ok: boolean; lines: Notice[] }> {
+export async function writeToIntakeSheet(
+  vehicleIds: string[],
+  retryHint = 'Save again to retry. It will not create a duplicate row.',
+): Promise<{ ok: boolean; lines: Notice[] }> {
   try {
     const res = await fetch('/api/sheet/intake', {
       method: 'POST',
@@ -83,7 +86,7 @@ export async function writeToIntakeSheet(vehicleIds: string[]): Promise<{ ok: bo
       ok: false,
       lines: [
         { tone: 'fail', text: `The vehicle was saved, but the intake sheet was not updated: ${reason}` },
-        { tone: 'warn', text: 'Save again to retry. It will not create a duplicate row.' },
+        { tone: 'warn', text: retryHint },
       ],
     };
   }

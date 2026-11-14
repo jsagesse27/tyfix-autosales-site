@@ -15,7 +15,8 @@
     "check:quo": "node --experimental-strip-types --no-warnings src/lib/quo.selfcheck.mts",
     "check:ledger": "node --experimental-strip-types --no-warnings src/lib/ledger-rules.selfcheck.mts",
     "check:sweep": "node --experimental-strip-types --no-warnings src/lib/sweep-rules.selfcheck.mts",
-    "check:vehicle-payload": "node --experimental-strip-types --no-warnings src/lib/vehicle-payload.selfcheck.mts"
+    "check:vehicle-payload": "node --experimental-strip-types --no-warnings src/lib/vehicle-payload.selfcheck.mts",
+    "check:batch-rows": "node --experimental-strip-types --no-warnings src/lib/batch-rows.selfcheck.mts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.54",

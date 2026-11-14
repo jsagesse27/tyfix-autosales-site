@@ -8,44 +8,14 @@ import { clearCacheByKey } from '../../actions';
 import {
   YEARS, MAKES, BODY_TYPES, TRANSMISSIONS, FUEL_TYPES,
   DRIVETRAINS, CYLINDERS, EXTERIOR_COLORS, INTERIOR_COLORS,
-  DOORS, LISTING_STATUSES,
-  DEFAULT_LISTING_STATUS, ACQUISITION_SOURCES,
-  VEHICLE_OWNERS, DEFAULT_VEHICLE_OWNER
+  DOORS, LISTING_STATUSES, ACQUISITION_SOURCES, VEHICLE_OWNERS,
 } from '@/lib/constants';
+import { type BatchRow, emptyBatchRow, mergeDecoded } from '@/lib/batch-rows';
 import { generateVehicleSlug } from '@/lib/slug';
 import { decodeBatchVins, VinDecodeResult } from '@/lib/vpic';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import { uploadVehiclePhoto, writeToIntakeSheet } from '../vehicle-io';
 import Notices, { type Notice } from '@/components/admin/Notices';
-
-// Batch upload row type
-interface BatchRow {
-  id: string;
-  vin: string;
-  year: string; make: string; model: string; trim: string;
-  mileage: string; price: string; body_type: string; transmission: string;
-  fuel_type: string; drivetrain: string; exterior_color: string; interior_color: string;
-  listing_status: string; engine: string; cylinders: string;
-  doors: string; condition_notes: string;
-  // Acquisition — the buy side, same fields as the single-vehicle step 1.
-  // Strings throughout because these are raw <input> values; handleBatchSave
-  // is the one place they become numbers, dates and booleans.
-  purchase_date: string; acquisition_source: string; purchase_price: string;
-  extra_fees: string;
-  owner: string;
-}
-
-const emptyBatchRow = (): BatchRow => ({
-  id: crypto.randomUUID(),
-  vin: '', year: '2012', make: 'Honda', model: '', trim: '',
-  mileage: '100000', price: '5000', body_type: 'Sedan', transmission: 'Automatic',
-  fuel_type: 'Gasoline', drivetrain: 'FWD', exterior_color: '', interior_color: '',
-  listing_status: 'active', engine: '', cylinders: '',
-  doors: '4', condition_notes: '',
-  purchase_date: '', acquisition_source: '', purchase_price: '',
-  extra_fees: '',
-  owner: DEFAULT_VEHICLE_OWNER,
-});
 
 // Filter pill, as in LeadsInbox.
 const pill = (active: boolean) =>
@@ -73,42 +43,6 @@ export default function BatchAddPage() {
   const [isDecodingBatch, setIsDecodingBatch] = useState(false);
   const [decodeNotices, setDecodeNotices] = useState<Notice[]>([]);
   const [scannerVin, setScannerVin] = useState('');
-
-  /** Rows after adding decoded VINs, skipping any VIN already in the table. Pure, so the row update and the message agree. */
-  const mergeDecoded = (prev: BatchRow[], toAdd: VinDecodeResult[]) => {
-    const existingVins = new Set(prev.map(r => r.vin).filter(Boolean));
-    const newRows: BatchRow[] = [];
-    let skipped = 0;
-
-    toAdd.forEach(res => {
-      if (existingVins.has(res.vin)) {
-        skipped++;
-        return;
-      }
-
-      newRows.push({
-        ...emptyBatchRow(),
-        vin: res.vin,
-        year: res.year || '2012',
-        make: res.make || 'Honda',
-        model: res.model || '',
-        trim: res.trim || '',
-        price: '0',
-        body_type: res.body_type || 'Sedan',
-        transmission: res.transmission || 'Automatic',
-        fuel_type: res.fuel_type || 'Gasoline',
-        drivetrain: res.drivetrain || 'FWD',
-        listing_status: DEFAULT_LISTING_STATUS,
-        engine: res.engine || '',
-        cylinders: res.cylinders || '',
-        doors: res.doors || '4',
-      });
-      existingVins.add(res.vin);
-    });
-
-    const currentHasData = prev.some(r => r.vin || r.model);
-    return { rows: currentHasData ? [...prev, ...newRows] : newRows, skipped };
-  };
 
   /** Adds the rows and returns the warnings to show: the 50-VIN cap and skipped duplicates. */
   const appendDecodedVins = (results: VinDecodeResult[]): Notice[] => {
@@ -239,6 +173,7 @@ export default function BatchAddPage() {
     const valid = batchRows.filter((r) => r.model.trim() !== '');
     const failed: string[] = [];
     const savedIds: string[] = [];
+    const savedRowIds = new Set<string>();
     let photosTried = 0;
     let photosFailed = 0;
 
@@ -290,6 +225,7 @@ export default function BatchAddPage() {
       // Upload photos for this vehicle
       if (!error && data) {
         savedIds.push(data.id);
+        savedRowIds.add(r.id);
         const rowFiles = batchFiles[r.id] || [];
         if (rowFiles.length > 0) {
           setBatchStatus(`Compressing and uploading ${rowFiles.length} photo${rowFiles.length > 1 ? 's' : ''} for ${r.year} ${r.make} ${r.model}...`);
@@ -310,7 +246,8 @@ export default function BatchAddPage() {
     let sheetLines: Notice[] = [];
     if (savedIds.length > 0) {
       setBatchStatus(`Writing ${savedIds.length} row(s) to the intake sheet...`);
-      const sheet = await writeToIntakeSheet(savedIds);
+      // The saved rows leave the grid below, so a retry is per car, not this page's Save.
+      const sheet = await writeToIntakeSheet(savedIds, 'Open each saved car and press Save to retry. It will not create a duplicate row.');
       sheetOk = sheet.ok;
       sheetLines = sheet.lines;
     }
@@ -322,6 +259,12 @@ export default function BatchAddPage() {
         : []),
       ...sheetLines,
     ]);
+    // Saved rows leave the grid, so pressing Save again only retries the cars that failed
+    // instead of inserting every saved car a second time.
+    setBatchRows((prev) => {
+      const rest = prev.filter((row) => !savedRowIds.has(row.id));
+      return rest.length ? rest : [emptyBatchRow()];
+    });
     setBatchStatus('');
     setSaving(false);
     // Stay on the page when anything needs attention (a car, a photo, the sheet),
