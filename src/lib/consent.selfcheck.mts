@@ -20,11 +20,22 @@ for (const phrase of [
   assert.ok(CONSENT_TEXT.includes(phrase), `CONSENT_TEXT no longer says "${phrase}"`);
 }
 
-const pub = join(import.meta.dirname, '../components/public');
-const telForms = readdirSync(pub).filter((f) => readFileSync(join(pub, f), 'utf8').includes('type="tel"'));
-assert.ok(telForms.length >= 6, `expected at least 6 phone-collecting forms, found ${telForms.length}`);
-for (const f of telForms) {
-  assert.ok(readFileSync(join(pub, f), 'utf8').includes('<ConsentCheckbox'), `${f} collects a phone but renders no <ConsentCheckbox>`);
+// Every public .tsx under src/, not only components/public: the /autoconnect page form
+// lived in src/app and slipped past this check (found 2026-11-13). The admin is not public.
+const src = join(import.meta.dirname, '..');
+const publicTsx = (readdirSync(src, { recursive: true }) as string[])
+  .filter((f) => f.endsWith('.tsx') && !/(^|\/)admin\//.test(f))
+  .map((f) => ({ f, text: readFileSync(join(src, f), 'utf8') }));
+const telForms = publicTsx.filter(({ text }) => text.includes('type="tel"'));
+assert.ok(telForms.length >= 7, `expected at least 7 phone-collecting forms, found ${telForms.length}`);
+for (const { f, text } of telForms) {
+  assert.ok(text.includes('<ConsentCheckbox'), `${f} collects a phone but renders no <ConsentCheckbox>`);
+}
+
+// Leads enter only through server routes: the public insert policy is dropped (20261113_01),
+// so a browser insert would fail, and before that it skipped Turnstile and the rate limiter.
+for (const { f, text } of publicTsx) {
+  assert.ok(!(text.includes("'use client'") && /from\(['"]leads['"]\)\s*\.insert/.test(text)), `${f} inserts into leads from the browser; post to an /api route`);
 }
 
 for (const r of ['leads', 'trade-in', 'appointments', 'autoconnect', 'subscribers']) {

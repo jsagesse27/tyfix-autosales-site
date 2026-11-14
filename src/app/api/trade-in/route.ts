@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { TRADE_IN_PHOTO_BUCKET, isSubmissionId, photoPathsFrom } from '@/lib/trade-in-photos';
 import { tradeInMessage, tradeInSubject, validateTradeIn } from '@/lib/trade-in';
@@ -48,7 +47,8 @@ export async function POST(request: Request) {
     }
     const photoFields = photos.length ? { photo_submission: body.photoSubmissionId as string, photos } : {};
 
-    const supabase = await createClient();
+    // Service role: the public insert policy on leads is gone (20261113_01); this route is the gate.
+    const supabase = createAdminClient();
 
     const { error } = await supabase.from('leads').insert({
       name, phone, email: email || '',

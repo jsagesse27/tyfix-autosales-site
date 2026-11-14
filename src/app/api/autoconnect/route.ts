@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 import { isRateLimited, getClientIp, isBotHoneypot, cap } from '@/lib/rate-limiter';
 import { verifyTurnstile } from '@/lib/turnstile';
@@ -42,8 +42,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
     }
 
-    const supabase = await createClient();
-    const message = `AUTOCONNECT ENROLLMENT:\nBudget: $${budget}\nVehicle Type: ${vehicleType || 'Not specified'}\nPreferences: ${preferences || 'None'}\nYear Range: ${yearRange || 'Any'}\nMax Mileage: ${maxMileage || 'Any'}\nColor: ${colorPref || 'Any'}\nFlexibility: ${flexibility || 'Not specified'}\nDeposit Acknowledged: ${depositAck ? 'Yes' : 'No'}`;
+    // Service role: the public insert policy on leads is gone (20261113_01); this route is the gate.
+    const supabase = createAdminClient();
+    const message = `AUTOCONNECT ENROLLMENT:\nBudget: ${budget.startsWith('$') ? '' : '$'}${budget}\nVehicle Type: ${vehicleType || 'Not specified'}\nPreferences: ${preferences || 'None'}\nYear Range: ${yearRange || 'Any'}\nMax Mileage: ${maxMileage || 'Any'}\nColor: ${colorPref || 'Any'}\nFlexibility: ${flexibility || 'Not specified'}\nDeposit Acknowledged: ${depositAck ? 'Yes' : 'No'}`;
 
     const { error } = await supabase.from('leads').insert({
       name, phone, email: email || '',

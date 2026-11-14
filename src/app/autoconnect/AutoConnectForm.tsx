@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import React, { useState, useEffect, useRef } from 'react';
 import { Send, CheckCircle2 } from 'lucide-react';
+import ConsentCheckbox from '@/components/public/ConsentCheckbox';
 import { MAKES, YEARS } from '@/lib/constants';
 
 export default function AutoConnectForm() {
@@ -11,6 +11,29 @@ export default function AutoConnectForm() {
     year: '', make: '', model: '',
     budget: '', timeline: 'flexible', notes: '',
   });
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<HTMLDivElement>(null);
+
+  // Same invisible Turnstile as AutoConnectProgram; /api/autoconnect requires its token.
+  useEffect(() => {
+    const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    if (!siteKey) return;
+    const w = window as unknown as {
+      turnstile?: { render: (el: HTMLElement, o: object) => void };
+      onTurnstileLoadACPage?: () => void;
+    };
+    w.onTurnstileLoadACPage = () => {
+      if (turnstileRef.current && w.turnstile) {
+        w.turnstile.render(turnstileRef.current, { sitekey: siteKey, callback: setTurnstileToken, theme: 'light', size: 'invisible' });
+      }
+    };
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoadACPage&render=explicit';
+    script.async = true;
+    document.head.appendChild(script);
+  }, []);
   
   const [fetchedModels, setFetchedModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -47,22 +70,35 @@ export default function AutoConnectForm() {
     e.preventDefault();
     setSubmitting(true);
 
-    const supabase = createClient();
-    const vehicle_of_interest = `${form.year} ${form.make} ${form.model}`.trim();
-    
-    await supabase.from('leads').insert({
-      name: form.name,
-      phone: form.phone,
-      email: form.email,
-      vehicle_of_interest: vehicle_of_interest || 'Unspecified Vehicle',
-      message: `AutoConnect Request | Budget: ${form.budget} | Timeline: ${form.timeline} | Notes: ${form.notes}`,
-      status: 'new',
-      lead_type: 'autoconnect',
-      contact_consent: true,
-    });
-
-    setSubmitted(true);
-    setSubmitting(false);
+    setError('');
+    // Through the server route (rate limit, Turnstile, consent check), never straight into the table.
+    try {
+      const res = await fetch('/api/autoconnect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          phone: form.phone,
+          email: form.email,
+          budget: form.budget,
+          vehicleType: `${form.year} ${form.make} ${form.model}`.trim(),
+          flexibility: form.timeline,
+          preferences: form.notes,
+          consent,
+          turnstileToken,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Your request did not go through. Please try again or call us.');
+        return;
+      }
+      setSubmitted(true);
+    } catch {
+      setError('Your request did not go through. Please try again or call us.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -186,13 +222,17 @@ export default function AutoConnectForm() {
         />
       </div>
 
-      <button type="submit" disabled={submitting} className="btn-primary w-full">
+      <ConsentCheckbox checked={consent} onChange={setConsent} />
+      <div ref={turnstileRef} />
+      {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
+
+      <button type="submit" disabled={submitting || !consent} className="btn-primary w-full disabled:opacity-50">
         <Send size={18} />
         {submitting ? 'Submitting...' : 'Start My AutoConnect™ Search'}
       </button>
 
       <p className="text-xs text-gray-400 text-center">
-        By submitting, you agree to be contacted about your AutoConnect™ request. $1,000 refundable deposit required to begin search.
+        $1,000 refundable deposit required to begin search.
       </p>
     </form>
   );

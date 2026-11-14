@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
 import { isRateLimited, getClientIp, isBotHoneypot, cap } from '@/lib/rate-limiter';
 
@@ -31,7 +31,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Consent to be contacted is required' }, { status: 400 });
     }
 
-    const supabase = await createClient();
+    // Service role: the public insert policy on leads is gone (20261113_01); this route is the gate.
+    const supabase = createAdminClient();
 
     const { error } = await supabase.from('leads').insert({
       name,

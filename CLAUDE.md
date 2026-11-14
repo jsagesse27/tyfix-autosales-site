@@ -61,6 +61,12 @@ Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `b
   forms post to reject `consent !== true` server-side. `npm run check:consent` (`consent.selfcheck.mts`) fails if a
   phone-collecting form drops the checkbox or a route drops the guard. `/privacy` and `/terms` are
   the public legal pages carriers check at number registration (added 2026-09-16).
+- **Leads enter only through server routes** (2026-11-13). `/api/leads`, `/api/trade-in`,
+  `/api/autoconnect`, `/api/subscribers`, `/api/appointments` and the chat bot's tools insert
+  with the service role after their own rate limit, Turnstile and consent checks. The public
+  insert policy on `leads` is dropped (migration `20261113_01`), so a browser insert fails, and
+  `check:consent` fails on any `'use client'` file that tries one. The `/autoconnect` page form
+  posted straight to the table until then, with no Turnstile and no consent checkbox.
 - **Trade-in form (2026-10-13).** Built to find motivated sellers. It asks for motivation (asking
   price, reason, timeline, other offers) and buyability (title, title status, keys, runs, warning
   lights, major problems). Warning lights, major problems and reasons are multi-select; "None"
