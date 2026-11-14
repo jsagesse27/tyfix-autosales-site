@@ -9,7 +9,7 @@ npm run dev      # Next.js dev server (http://localhost:3000)
 npm run build    # Production build
 npm run start    # Serve production build
 npm run lint     # ESLint (eslint-config-next). 87 errors predate Phase 2 (2026-11-12 baseline); add none.
-npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep
+npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep | check:vehicle-payload | check:batch-rows
 ```
 
 No test suite exists. The `check:*` scripts are pure self-checks run under bare node
@@ -48,6 +48,7 @@ Several hardcoded route folders are location/intent SEO pages (`affordable-cars-
 
 ### Admin dashboard (`src/app/admin/`)
 Server actions in `actions.ts`. Sections: inventory (CRUD + photo upload with `browser-image-compression`), leads, appointments, blog, testimonials, bot config, analytics, content/sections (editable homepage), file-cabinet (bills of sale), settings, changelog.
+The car screens are three routes: `inventory/[id]` (edit), `inventory/new` (Buy) and `inventory/batch` (Batch Add), sharing `src/lib/vehicle-payload.ts` (the save payload, `check:vehicle-payload`), `inventory/vehicle-io.ts` (photo upload, intake-sheet write) and `inventory/useVinLookup.ts`. Batch Add's rows and VIN dedupe live in `src/lib/batch-rows.ts` (`check:batch-rows`); after a save, saved rows leave the grid so a second Save cannot insert them again.
 
 ## Conventions & constraints
 

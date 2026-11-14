@@ -261,6 +261,8 @@ Widgets are added from the Add widget sheet or drawer and ordered with up, down 
 ### Cars list
 `/admin/inventory`. Filter pills (All, Active, Hidden, Sold, To list) in a `role="tablist"` row, the same pill as Leads; To list carries a yellow dot while its count is above zero, the only light on the screen. One flat panel: hairline rows on phone, a table with `lot-label` headers from 768px. Listing status is a plain 44px select reading Active, Hidden, Sold, with no light, because a listing state is a fact, not something to act on. Row actions are 44px muted icons, each with an `aria-label` naming the car. Choosing Sold opens the small sheet. Save results show as typed lines (`Notices.tsx`): a light dot for the tone and ink text, `role="alert"` when any line failed. The bulk edit bar floats as a white panel with the Float shadow.
 
+The car screens (edit, Buy, Batch Add) follow the same rules: 15px panel titles, `lot-label` captions, and status lines through `Notices` with no browser pop-ups; a line stays until the next action. Edit photos carry a black HERO chip and an always-visible 44px delete. The VIN override is the small sheet. Batch Add groups its purchase columns with a ground fill and a hairline, and marks a value to check (price 0, mileage 0 or 100,000) with a yellow-light border.
+
 ### Loading skeleton
 `admin/loading.tsx` shows the instant a tab is tapped: the four-tile frame and two panel blocks in white with hairlines, pulsing only under `motion-safe`, with `role="status"`, `aria-busy` and a screen-reader "Loading".
 
@@ -299,8 +301,9 @@ One constant for transitions and entrances: 240ms ease-out (`lot-reveal`, a 6px 
 
 These are in the shipped admin but are not rules to copy.
 
-- **Phase 1 pages borrow the look.** The car edit page (`src/app/admin/inventory/[id]/page.tsx`), Appointments, Sections and other pages built before Phase 2 pick up Lot Line only through the shared `admin-card`, `btn-admin` and `input-field` classes. They still carry emoji status marks, soft shadows (`shadow-sm` to `shadow-lg`) and slate and grey labels. The car edit page has its own restyle pass, planned before Phase 3.
-- **Settings and Buy are not rebuilt.** Both still use the Phase 1 layout inside the new shell.
+- **Phase 1 pages borrow the look.** Appointments, Sections and other pages built before Phase 2 pick up Lot Line only through the shared `admin-card`, `btn-admin` and `input-field` classes. They still carry emoji status marks, soft shadows (`shadow-sm` to `shadow-lg`) and slate and grey labels.
+- **`VinScannerButton.tsx` keeps Phase 1 classes** because the public trade-in form shares it. Its pop-overs need their own pass.
+- **Settings is not rebuilt.** It still uses the Phase 1 layout inside the new shell.
 - **Green as small text fails contrast.** Light green on white is about 3.5:1, under AA for the 12px change line and the "Later" group label.
 - **Change arrows are text glyphs** (▲ ▼), not icons.
 - **Motion is not yet one constant.** The figure count-up runs 600ms and the highlight ring 1200ms; most sheets appear without the slide.

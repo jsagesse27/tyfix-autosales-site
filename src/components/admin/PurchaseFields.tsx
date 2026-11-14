@@ -43,11 +43,11 @@ export function Money({
 }: { label: string; value: number; onChange: (v: number) => void; hint?: string }) {
   return (
     <div>
-      <label className="block text-xs font-bold text-gray-500 uppercase mb-1">{label}</label>
+      <label className="lot-label mb-1 block">{label}</label>
       <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-lot-muted">$</span>
         <input
-          className="input-field pl-6"
+          className="input-field tabular pl-6"
           type="number"
           min={0}
           value={value || ''}
@@ -55,7 +55,7 @@ export function Money({
           placeholder="0"
         />
       </div>
-      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-lot-muted">{hint}</p>}
     </div>
   );
 }
@@ -63,11 +63,11 @@ export function Money({
 export default function PurchaseFields({ form, onChange, title = 'The purchase', hint, children }: Props) {
   return (
     <div className="admin-card">
-      <h2 className={`text-lg font-bold ${hint ? '' : 'mb-4'}`}>{title}</h2>
-      {hint && <p className="mt-1 mb-4 text-sm text-gray-500">{hint}</p>}
+      <h2 className={`text-[15px] font-bold ${hint ? '' : 'mb-4'}`}>{title}</h2>
+      {hint && <p className="mt-1 mb-4 text-sm text-lot-muted">{hint}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Whose car?</label>
+          <label className="lot-label mb-1 block">Whose car?</label>
           <select
             className="input-field"
             value={form.owner}
@@ -75,10 +75,10 @@ export default function PurchaseFields({ form, onChange, title = 'The purchase',
           >
             {VEHICLE_OWNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <p className="mt-1 text-xs text-gray-400">Goes on the sheet too, in the Owner column.</p>
+          <p className="mt-1 text-xs text-lot-muted">Goes on the sheet too, in the Owner column.</p>
         </div>
         <div>
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Date of Purchase</label>
+          <label className="lot-label mb-1 block">Date of Purchase</label>
           <input
             className="input-field"
             type="date"
@@ -87,7 +87,7 @@ export default function PurchaseFields({ form, onChange, title = 'The purchase',
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Acquisition Source</label>
+          <label className="lot-label mb-1 block">Acquisition Source</label>
           {/* A datalist, not a select: a new auction house must not need a deploy. */}
           <input
             className="input-field"
@@ -112,11 +112,11 @@ export default function PurchaseFields({ form, onChange, title = 'The purchase',
           hint="Auction, transport, anything on top of the price. Total Into Car adds it on the sheet."
         />
         <div>
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Stock #</label>
-          <div className="input-field bg-gray-50 font-mono font-bold text-gray-700 select-all">
+          <label className="lot-label mb-1 block">Stock #</label>
+          <div className="input-field select-all bg-lot-ground font-bold tabular text-lot-ink">
             {form.stock_number || '—'}
           </div>
-          <p className="mt-1 text-xs text-gray-400">Assigned by the system. It keys this car to the intake sheet.</p>
+          <p className="mt-1 text-xs text-lot-muted">Assigned by the system. It keys this car to the intake sheet.</p>
         </div>
       </div>
 
