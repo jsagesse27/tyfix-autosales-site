@@ -1,0 +1,422 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T03:15:20+00:00",
+  "title": "Design System: TyFix Admin (Lot Line)",
+  "extensions": {
+    "colorMeta": {
+      "lot-band": {
+        "role": "neutral",
+        "displayName": "Sign Band Black",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "lot-ground": {
+        "role": "neutral",
+        "displayName": "Lot Ground",
+        "canonical": "#F2F2EF",
+        "tonalRamp": [
+          "#292924",
+          "#44443B",
+          "#616152",
+          "#7E7E68",
+          "#9E9E8A",
+          "#B9B9AC",
+          "#D4D4CE",
+          "#F3F3F2"
+        ]
+      },
+      "lot-panel": {
+        "role": "neutral",
+        "displayName": "Panel White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "lot-hair": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D9D9D4",
+        "tonalRamp": [
+          "#282825",
+          "#43433D",
+          "#5E5E55",
+          "#79796C",
+          "#9A9A8E",
+          "#B6B6AF",
+          "#D3D3CF",
+          "#F3F3F2"
+        ]
+      },
+      "lot-ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#111111",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "lot-muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#5C5C58",
+        "tonalRamp": [
+          "#272726",
+          "#41413F",
+          "#5B5B58",
+          "#757570",
+          "#969692",
+          "#B4B4B1",
+          "#D2D2D0",
+          "#F2F2F2"
+        ]
+      },
+      "lot-line": {
+        "role": "primary",
+        "displayName": "TyFix Line Red",
+        "canonical": "#8B0000",
+        "tonalRamp": [
+          "#3C1010",
+          "#6C1313",
+          "#A21010",
+          "#DF0707",
+          "#F53333",
+          "#ED7878",
+          "#EDB5B5",
+          "#F8ECEC"
+        ]
+      },
+      "lot-line-deep": {
+        "role": "primary",
+        "displayName": "Deep Line Red",
+        "canonical": "#6B0000",
+        "tonalRamp": [
+          "#3C1010",
+          "#6C1313",
+          "#A21010",
+          "#DF0707",
+          "#F53333",
+          "#ED7878",
+          "#EDB5B5",
+          "#F8ECEC"
+        ]
+      },
+      "lot-idle": {
+        "role": "neutral",
+        "displayName": "Idle Grey",
+        "canonical": "#333333",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#595959",
+          "#737373",
+          "#949494",
+          "#B2B2B2",
+          "#D1D1D1",
+          "#F2F2F2"
+        ]
+      },
+      "light-green": {
+        "role": "tertiary",
+        "displayName": "Light Green",
+        "canonical": "#1E9E4A",
+        "tonalRamp": [
+          "#173522",
+          "#215E36",
+          "#278B4A",
+          "#29BC5C",
+          "#52D67F",
+          "#8BDAA6",
+          "#BEE4CB",
+          "#EEF6F1"
+        ]
+      },
+      "light-yellow": {
+        "role": "tertiary",
+        "displayName": "Light Yellow",
+        "canonical": "#F2B51B",
+        "tonalRamp": [
+          "#3A2F12",
+          "#685118",
+          "#9B7518",
+          "#D39C13",
+          "#EAB93E",
+          "#E6C97F",
+          "#EADCB8",
+          "#F7F5ED"
+        ]
+      },
+      "light-red": {
+        "role": "tertiary",
+        "displayName": "Light Red",
+        "canonical": "#D3302F",
+        "tonalRamp": [
+          "#351818",
+          "#5D2323",
+          "#892A2A",
+          "#B92D2D",
+          "#D35655",
+          "#D88D8D",
+          "#E4BFBF",
+          "#F6EEEE"
+        ]
+      },
+      "light-yellow-text": {
+        "role": "tertiary",
+        "displayName": "Light Yellow, text form",
+        "canonical": "#8A6200",
+        "tonalRamp": [
+          "#3C3010",
+          "#6C5313",
+          "#A27810",
+          "#DFA007",
+          "#F5BD33",
+          "#EDCB78",
+          "#EDDDB5",
+          "#F8F5EC"
+        ]
+      },
+      "trend-previous": {
+        "role": "neutral",
+        "displayName": "Previous Period Grey",
+        "canonical": "#8A8A85",
+        "tonalRamp": [
+          "#272726",
+          "#41413F",
+          "#5B5B58",
+          "#757570",
+          "#969692",
+          "#B4B4B1",
+          "#D2D2D1",
+          "#F2F2F2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "band-title": {
+        "displayName": "Band title",
+        "purpose": "Screen name in the top band; 20px from 1024px."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Money tiles and widget headline numbers, tabular."
+      },
+      "panel-title": {
+        "displayName": "Panel title",
+        "purpose": "Panel headings beside a bullet; Lot Line car names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "List rows, sheet details, buttons."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Sub-lines under rows; receipts drop to 11px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase sign caption over fields, groups and zones (lot-label)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet-lift",
+        "value": "0 -8px 24px rgba(0,0,0,0.25)",
+        "purpose": "Bottom sheets on phone."
+      },
+      {
+        "name": "drawer-lift",
+        "value": "-8px 0 24px rgba(0,0,0,0.2)",
+        "purpose": "Lead panel as a right drawer on desktop."
+      },
+      {
+        "name": "float-tooltip",
+        "value": "0 6px 16px rgba(0,0,0,0.25)",
+        "purpose": "Profit trend tooltip."
+      },
+      {
+        "name": "float-bar",
+        "value": "0 8px 24px rgba(0,0,0,0.3)",
+        "purpose": "Leads selection bar."
+      },
+      {
+        "name": "highlight-ring",
+        "value": "0 0 0 3px #8B0000",
+        "purpose": "lot-flash start state on a newly added widget, fading to none."
+      }
+    ],
+    "motion": [
+      {
+        "name": "lot-standard",
+        "value": "240ms ease-out",
+        "purpose": "Every transition and entrance: lot-reveal, lot-slide, button and nav colour."
+      },
+      {
+        "name": "lot-reveal",
+        "value": "opacity 0 and translateY(6px) to rest, 240ms ease-out, tiles staggered 60ms",
+        "purpose": "Tile entrance."
+      },
+      {
+        "name": "lot-slide",
+        "value": "opacity 0 and translateY(24px) to rest, 240ms ease-out",
+        "purpose": "Sheet entrance (Add widget)."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition-duration and animation-duration 0ms inside .lot; count-up shows final value",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The primary action: save, add, edit price.",
+      "html": "<button class=\"ds-btn\">Edit price</button>",
+      "css": ".ds-btn { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 20px; background:var(--color-lot-line,#8B0000); color:#fff; font-size:14px; font-weight:700; border:none; border-radius:6px; cursor:pointer; transition:background-color 240ms ease-out; } .ds-btn:hover { background:#6B0000; } .ds-btn:focus-visible { outline:2px solid var(--color-lot-line,#8B0000); outline-offset:2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions beside a primary button.",
+      "html": "<button class=\"ds-btn-outline\">Open in Cars</button>",
+      "css": ".ds-btn-outline { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:8px 20px; background:#fff; color:var(--color-lot-ink,#111); font-size:14px; font-weight:700; border:1px solid var(--color-lot-hair,#D9D9D4); border-radius:6px; cursor:pointer; transition:background-color 240ms ease-out, border-color 240ms ease-out; } .ds-btn-outline:hover { background:var(--color-lot-ground,#F2F2EF); border-color:var(--color-lot-ink,#111); } .ds-btn-outline:focus-visible { outline:2px solid var(--color-lot-line,#8B0000); outline-offset:2px; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Every text, number and select field in the admin.",
+      "html": "<label class=\"ds-label\" for=\"ds-in\">Asking price</label><input id=\"ds-in\" class=\"ds-input\" placeholder=\"$3,495\">",
+      "css": ".ds-label { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); display:block; margin-bottom:4px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-lot-muted,#5C5C58); } .ds-input { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); width:100%; padding:10px 14px; font-size:14px; background:#fff; color:var(--color-lot-ink,#111); border:1px solid var(--color-lot-hair,#D9D9D4); border-radius:6px; outline:none; transition:border-color 240ms ease-out; } .ds-input:focus { border-color:var(--color-lot-line,#8B0000); box-shadow:0 0 0 2px rgba(139,0,0,0.25); }"
+    },
+    {
+      "name": "Owner Pills",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "The owner switch and the Leads filters.",
+      "html": "<div class=\"ds-pills\"><button class=\"ds-pill\">Ty</button><button class=\"ds-pill\">Suave</button><button class=\"ds-pill\" aria-pressed=\"true\">Both</button></div>",
+      "css": ".ds-pills { display:flex; gap:6px; max-width:320px; } .ds-pill { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); flex:1; min-height:44px; padding:0 12px; border-radius:9999px; border:1px solid var(--color-lot-hair,#D9D9D4); background:#fff; color:var(--color-lot-muted,#5C5C58); font-size:14px; font-weight:700; cursor:pointer; } .ds-pill[aria-pressed=true] { background:var(--color-lot-ink,#111); border-color:var(--color-lot-ink,#111); color:#fff; } .ds-pill:focus-visible { outline:2px solid var(--color-lot-line,#8B0000); outline-offset:2px; }"
+    },
+    {
+      "name": "Sign Band",
+      "kind": "nav",
+      "refersTo": "sign-band",
+      "description": "The top band: screen bullet and title on black with the white rule.",
+      "html": "<header class=\"ds-band\"><span class=\"ds-bullet ds-bullet-on\">L</span><h1 class=\"ds-band-title\">Leads</h1></header>",
+      "css": ".ds-band { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); position:relative; display:flex; align-items:center; gap:12px; min-height:56px; padding:16px 16px 12px; background:var(--color-lot-band,#111); color:#fff; } .ds-band::before { content:''; position:absolute; left:0; right:0; top:4px; height:1px; background:rgba(255,255,255,0.9); } .ds-band-title { margin:0; font-size:26px; font-weight:700; line-height:1.25; letter-spacing:-0.025em; } .ds-bullet { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9999px; background:var(--color-lot-idle,#333); color:#fff; font-size:15px; font-weight:700; line-height:1; } .ds-bullet-on { background:var(--color-lot-line,#8B0000); }"
+    },
+    {
+      "name": "Phone Bottom Bar",
+      "kind": "nav",
+      "refersTo": "route-bullet",
+      "description": "Five slots of letter bullets; Buy is the white plus.",
+      "html": "<nav class=\"ds-bar\"><a class=\"ds-slot\" aria-current=\"page\"><span class=\"ds-b ds-b-on\">H</span>Home</a><a class=\"ds-slot\"><span class=\"ds-b\">L</span>Leads</a><a class=\"ds-slot\"><span class=\"ds-b ds-b-buy\">+</span>Buy</a><a class=\"ds-slot\"><span class=\"ds-b\">C</span>Cars</a><a class=\"ds-slot\"><span class=\"ds-b\">M</span>More</a></nav>",
+      "css": ".ds-bar { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); position:relative; display:grid; grid-template-columns:repeat(5,1fr); padding-bottom:8px; background:var(--color-lot-band,#111); color:#fff; } .ds-bar::after { content:''; position:absolute; left:0; right:0; bottom:4px; height:1px; background:rgba(255,255,255,0.9); } .ds-slot { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:60px; font-size:11px; font-weight:700; color:#fff; text-decoration:none; cursor:pointer; } .ds-b { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9999px; background:var(--color-lot-idle,#333); color:#fff; font-size:15px; font-weight:700; line-height:1; } .ds-b-on { background:var(--color-lot-line,#8B0000); } .ds-b-buy { width:36px; height:36px; background:#fff; color:var(--color-lot-ink,#111); font-size:24px; } .ds-slot:focus-visible { outline:2px solid var(--color-lot-line,#8B0000); outline-offset:2px; }"
+    },
+    {
+      "name": "Money Tiles",
+      "kind": "card",
+      "refersTo": "money-tile",
+      "description": "Figures in one hairline frame, each with its change and receipt line.",
+      "html": "<div class=\"ds-tiles\"><div class=\"ds-tile\"><p class=\"ds-l\">In stock</p><p class=\"ds-fig\">$0</p><p class=\"ds-rc\">placeholder · cars · both owners</p></div><div class=\"ds-tile\"><p class=\"ds-l\">Profit, this month</p><p class=\"ds-fig\">$0</p><p class=\"ds-chg\">same as last month</p><p class=\"ds-rc\">Ty's sheet profit</p></div></div>",
+      "css": ".ds-tiles { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); display:grid; grid-template-columns:repeat(2,1fr); gap:1px; overflow:hidden; border:1px solid var(--color-lot-hair,#D9D9D4); border-radius:6px; background:var(--color-lot-hair,#D9D9D4); color:var(--color-lot-ink,#111); } .ds-tile { background:#fff; padding:12px; } .ds-tile p { margin:0; } .ds-l { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-lot-muted,#5C5C58); } .ds-fig { font-size:28px; font-weight:700; line-height:1.25; letter-spacing:-0.025em; font-variant-numeric:tabular-nums; } .ds-chg { font-size:12px; font-weight:700; color:var(--color-lot-muted,#5C5C58); } .ds-rc { margin-top:2px !important; font-size:11px; line-height:1.375; color:var(--color-lot-muted,#5C5C58); }"
+    },
+    {
+      "name": "Lot Line Station",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "A car as a station on the days-on-lot strip, coloured by its auction light.",
+      "html": "<ol class=\"ds-line\"><li class=\"ds-st\"><span class=\"ds-dot\" style=\"background:var(--color-light-yellow,#F2B51B)\"></span><span class=\"ds-nm\"><b>Placeholder car</b><small>TF-000 · active</small></span><b class=\"ds-d\">24d</b></li><li class=\"ds-st\"><span class=\"ds-dot\" style=\"background:var(--color-light-red,#D3302F)\"></span><span class=\"ds-nm\"><b>Placeholder car</b><small>TF-000 · not on site</small></span><b class=\"ds-d\">38d</b></li></ol>",
+      "css": ".ds-line { font-family: var(--font-lot, \"Helvetica Neue\", Helvetica, Arial, sans-serif); position:relative; list-style:none; margin:0; padding:0; color:var(--color-lot-ink,#111); } .ds-line::before { content:''; position:absolute; left:7px; top:12px; bottom:12px; width:6px; background:var(--color-lot-ink,#111); } .ds-st { position:relative; display:flex; align-items:center; gap:12px; min-height:48px; } .ds-dot { position:relative; z-index:1; width:20px; height:20px; flex-shrink:0; box-sizing:border-box; border:4px solid var(--color-lot-ink,#111); border-radius:9999px; } .ds-nm { flex:1; min-width:0; font-size:15px; } .ds-nm b, .ds-nm small { display:block; } .ds-nm small { font-size:12px; color:var(--color-lot-muted,#5C5C58); } .ds-d { font-size:15px; font-variant-numeric:tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lot Line",
+    "overview": "**Creative North Star: \"The Lot Line\"**\n\nThe admin reads like the subway sign system Ty sees every day: black sign bands with a thin white rule, bold tight Helvetica, round letter bullets for places, and green, yellow and red lights that only ever mean state. Inside the bands it is a plain working tool on an off-white ground, with flat white panels, 1px hairlines and 6px corners. The subway language lives in the type, the colour, the bands and one signature element, the Lot Line strip map. It never turns into costume: no station tiles, no train pictures, no MTA marks.\n\nDensity is set for one thumb on a phone at the auction. Every touch target is at least 44px, money and counts use tabular figures, and every number carries a receipt line that says what it counts and what is missing. Desktop widens the same system: the bottom bar becomes a black side rail, sheets become right-hand drawers, and the Lot Line strip runs horizontally.",
+    "keyCharacteristics": [
+      "Black sign bands (header, phone bottom bar, desktop rail) with a thin white rule near the outer edge.",
+      "One type family, the system Helvetica stack, bold and tight for titles and figures.",
+      "Round letter bullets as the navigation mark; dark red marks the TyFix bullet and the current place.",
+      "Auction lights (green, yellow, red) as state only.",
+      "Flat white panels on an off-white ground, 1px hairlines, 6px corners, no shadows on panels.",
+      "One motion speed for transitions, 240ms ease-out, and none when the viewer asks for reduced motion."
+    ],
+    "rules": [
+      {
+        "name": "The Auction Light Rule",
+        "body": "Green, yellow and red mean state and nothing else. They are never decoration and never tinted toward the brand red. If a colour is not telling Ty that something is fine, needs watching or needs action, it is not a light.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Red Rule",
+        "body": "Dark red belongs to the TyFix line: the brand bullet, the current place, the primary action and focus. A second red for emphasis does not exist.",
+        "section": "colors"
+      },
+      {
+        "name": "The Receipt Rule",
+        "body": "Every figure carries a receipt line under it in 11px muted text: whose cars, which period, which source (\"Ty's sheet profit\"), and what is incomplete. A partial total never stands alone.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Panel Rule",
+        "body": "A panel that sits in the page has no shadow. Only a layer that floats above the page casts one.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do put new admin styles under the `.lot` root so the public site never inherits them.",
+      "Do build every panel flat: white, 1px `lot-hair` border, 6px corners.",
+      "Do give every money figure tabular numerals and a receipt line naming owner, period, source and what is missing.",
+      "Do use 240ms ease-out for every transition, and let `prefers-reduced-motion` take it to zero.",
+      "Do open secondary detail as a bottom sheet on phone and a right drawer on desktop, with a band header.",
+      "Do keep every control at least 44px tall.",
+      "Do put `sr-only` on a wrapper div, never on a `<table>`.",
+      "Do use `overflow-x: clip`, never `hidden`, on `html`, `body` and `<main>`."
+    ],
+    "donts": [
+      "Don't use green, yellow or red for anything but state.",
+      "Don't load a web font; the admin runs on the system Helvetica stack.",
+      "Don't put a shadow on a panel that sits in the page.",
+      "Don't use blue, gradients, glass or blur.",
+      "Don't dress the admin as the subway: no station tiles, train art, MTA letters or logos.",
+      "Don't show a backup or partial number as the whole when the sheet cannot be read."
+    ]
+  }
+}
