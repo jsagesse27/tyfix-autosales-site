@@ -244,7 +244,7 @@ One corner: 6px, on panels, buttons, inputs, list rows, photo squares, the toolt
 ### Route Bullets
 Perfect circles with one bold white letter, sized 26 to 36px, the letter at half the diameter. Tones: idle grey, TyFix red (the brand bullet and the current place), and white with ink (Buy only). Bullets are `aria-hidden`; the label beside them carries the name.
 
-**Known gap:** letters repeat across the nav. C is both Cars and Content, S both Sections and Settings, A both Appointments and Analytics. A bullet does not identify a place on its own until those are split.
+Letters may repeat across groups (A, C and S each appear twice). The group title tells them apart, and the label beside every bullet carries the name. Within one group a letter is never used twice.
 
 ### The Lot Line (signature)
 Every car still owned is a station on a strip map, coloured by days on the lot: 0 to 20 days green, 21 to 30 yellow ("push it"), 31 and over red ("cut it"). Cars with no purchase date sit in their own list.
@@ -257,6 +257,9 @@ On phone a layer rises from the bottom with 6px top corners and safe-area paddin
 
 ### Home widgets
 Widgets are added from the Add widget sheet or drawer and ordered with up, down and remove buttons; a new widget flashes the highlight ring. There is no drag and drop.
+
+### Cars list
+`/admin/inventory`. Filter pills (All, Active, Hidden, Sold, To list) in a `role="tablist"` row, the same pill as Leads; To list carries a yellow dot while its count is above zero, the only light on the screen. One flat panel: hairline rows on phone, a table with `lot-label` headers from 768px. Listing status is a plain 44px select reading Active, Hidden, Sold, with no light, because a listing state is a fact, not something to act on. Row actions are 44px muted icons, each with an `aria-label` naming the car. Choosing Sold opens the small sheet. Save results show as typed lines (`Notices.tsx`): a light dot for the tone and ink text, `role="alert"` when any line failed. The bulk edit bar floats as a white panel with the Float shadow.
 
 ### Loading skeleton
 `admin/loading.tsx` shows the instant a tab is tapped: the four-tile frame and two panel blocks in white with hairlines, pulsing only under `motion-safe`, with `role="status"`, `aria-busy` and a screen-reader "Loading".
@@ -296,9 +299,8 @@ One constant for transitions and entrances: 240ms ease-out (`lot-reveal`, a 6px 
 
 These are in the shipped admin but are not rules to copy.
 
-- **Phase 1 pages borrow the look.** The Cars list (`src/app/admin/inventory/page.tsx`), the car edit page, Appointments, Sections and other pages built before Phase 2 pick up Lot Line only through the shared `admin-card`, `btn-admin` and `input-field` classes. They still carry emoji status marks, soft shadows (`shadow-sm` to `shadow-lg`) and slate and grey labels. `BulkEditBar.tsx` is the same (emoji Active and Hidden buttons, `shadow-lg`, grey borders). A restyle pass is planned before Phase 3.
+- **Phase 1 pages borrow the look.** The car edit page (`src/app/admin/inventory/[id]/page.tsx`), Appointments, Sections and other pages built before Phase 2 pick up Lot Line only through the shared `admin-card`, `btn-admin` and `input-field` classes. They still carry emoji status marks, soft shadows (`shadow-sm` to `shadow-lg`) and slate and grey labels. The car edit page has its own restyle pass, planned before Phase 3.
 - **Settings and Buy are not rebuilt.** Both still use the Phase 1 layout inside the new shell.
-- **Bullet letters repeat** (see Route Bullets).
 - **Green as small text fails contrast.** Light green on white is about 3.5:1, under AA for the 12px change line and the "Later" group label.
 - **Change arrows are text glyphs** (▲ ▼), not icons.
 - **Motion is not yet one constant.** The figure count-up runs 600ms and the highlight ring 1200ms; most sheets appear without the slide.
