@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { Save, ArrowLeft, Plus, Trash2, ImagePlus } from 'lucide-react';
+import { Save, ArrowLeft, Plus, Trash2, ImagePlus, X } from 'lucide-react';
 import { clearCacheByKey } from '../../actions';
 import {
   YEARS, MAKES, BODY_TYPES, TRANSMISSIONS, FUEL_TYPES,
@@ -46,6 +46,12 @@ const emptyBatchRow = (): BatchRow => ({
   extra_fees: '',
   owner: DEFAULT_VEHICLE_OWNER,
 });
+
+// Filter pill, as in LeadsInbox.
+const pill = (active: boolean) =>
+  `min-h-11 shrink-0 rounded-full px-4 text-sm font-bold border ${
+    active ? 'bg-lot-ink text-white border-lot-ink' : 'bg-white text-lot-ink border-lot-hair'
+  }`;
 
 export default function BatchAddPage() {
   const router = useRouter();
@@ -332,8 +338,8 @@ export default function BatchAddPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
-        <button onClick={() => router.push('/admin/inventory')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm font-medium">
-          <ArrowLeft size={16} /> Back to Inventory
+        <button onClick={() => router.push('/admin/inventory')} className="flex min-h-11 items-center gap-2 text-sm font-bold text-lot-muted hover:text-lot-ink">
+          <ArrowLeft size={16} /> Back to Cars
         </button>
         <button onClick={handleBatchSave} disabled={saving} className="btn-admin">
           <Save size={16} /> {saving ? (batchStatus || `Saving ${batchSaved}/${batchRows.filter(r => r.model).length}...`) : `Save ${batchRows.filter(r => r.model).length} Vehicles`}
@@ -341,13 +347,16 @@ export default function BatchAddPage() {
       </div>
 
       <div className="admin-card">
-        <h2 className="text-lg font-bold mb-4">Decode VINs (Auto-fill)</h2>
-        <div className="flex gap-2 border-b border-gray-100 mb-4">
+        <h2 className="mb-4 text-[15px] font-bold">Decode VINs (Auto-fill)</h2>
+        <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="How to add VINs">
           {(['paste', 'csv', 'scanner'] as const).map(tab => (
             <button
               key={tab}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+              className={pill(activeTab === tab)}
             >
               {tab === 'paste' ? 'Paste List' : tab === 'csv' ? 'CSV Upload' : 'Barcode Scanner'}
             </button>
@@ -358,7 +367,7 @@ export default function BatchAddPage() {
           {activeTab === 'paste' && (
             <div className="space-y-3">
               <textarea
-                className="input-field w-full h-24 resize-none font-mono text-sm"
+                className="input-field w-full h-24 resize-none text-sm"
                 placeholder="Paste 17-character VINs here (one per line)...&#10;Max 50 VINs per batch."
                 value={pasteText}
                 onChange={e => setPasteText(e.target.value)}
@@ -366,7 +375,7 @@ export default function BatchAddPage() {
               <button
                 onClick={handlePasteDecode}
                 disabled={isDecodingBatch || !pasteText.trim()}
-                className="btn-primary py-2 px-4 text-sm disabled:opacity-50"
+                className="btn-admin disabled:opacity-50"
               >
                 {isDecodingBatch ? 'Decoding...' : 'Decode All VINs'}
               </button>
@@ -374,23 +383,23 @@ export default function BatchAddPage() {
           )}
           
           {activeTab === 'csv' && (
-            <div className="space-y-3 border-2 border-dashed border-gray-200 rounded-xl p-6 text-center hover:border-primary transition-colors">
+            <div className="space-y-3 rounded-[6px] border border-dashed border-lot-hair p-6 text-center transition-colors hover:border-lot-ink">
               <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" id="csv-upload" disabled={isDecodingBatch} />
-              <label htmlFor="csv-upload" className={`btn-primary inline-flex py-2 px-4 text-sm font-bold cursor-pointer transition-opacity ${isDecodingBatch ? 'opacity-50 pointer-events-none' : ''}`}>
+              <label htmlFor="csv-upload" className={`btn-admin cursor-pointer ${isDecodingBatch ? 'pointer-events-none opacity-50' : ''}`}>
                 {isDecodingBatch ? 'Decoding...' : 'Select CSV File'}
               </label>
-              <p className="text-xs text-gray-500 mt-2">File must contain a column header with "VIN".</p>
+              <p className="mt-2 text-xs text-lot-muted">File must contain a column header with &quot;VIN&quot;.</p>
             </div>
           )}
 
           {activeTab === 'scanner' && (
             <div className="space-y-4 text-center py-4">
-              <p className="text-sm text-gray-500 mb-2">Scan with a barcode scanner or use your phone camera.</p>
+              <p className="mb-2 text-sm text-lot-muted">Scan with a barcode scanner or use your phone camera.</p>
               <div className="flex flex-col sm:flex-row items-center gap-3 justify-center">
                 <form onSubmit={handleScannerSubmit} className="flex-1 max-w-sm w-full">
                   <input
                     autoFocus
-                    className="input-field text-center font-mono uppercase text-lg h-14 w-full"
+                    className="input-field text-center uppercase text-lg h-14 w-full"
                     placeholder="SCAN BARCODE HERE"
                     value={scannerVin}
                     onChange={e => setScannerVin(e.target.value.toUpperCase())}
@@ -398,7 +407,7 @@ export default function BatchAddPage() {
                   />
                   <button type="submit" className="hidden">Submit</button>
                 </form>
-                <div className="text-xs text-gray-400 font-bold uppercase">or</div>
+                <div className="lot-label">or</div>
                 <VinScannerButton
                   onScan={(vin) => {
                     setScannerVin(vin);
@@ -430,136 +439,136 @@ export default function BatchAddPage() {
       <div className="admin-card">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-bold">Batch Add Vehicles</h2>
-            <p className="text-xs text-gray-400 mt-1">Fill in the rows below. Only rows with a model name will be saved. Add more rows with the button below.</p>
+            <h2 className="text-[15px] font-bold">Batch Add Vehicles</h2>
+            <p className="mt-1 text-xs text-lot-muted">Fill in the rows below. Only rows with a model name will be saved. Add more rows with the button below.</p>
           </div>
         </div>
 
         <datalist id="acquisition-sources-batch">
           {ACQUISITION_SOURCES.map((src) => <option key={src} value={src} />)}
         </datalist>
-        <Notices lines={status} className="mb-3 rounded border border-gray-200 p-3" />
+        <Notices lines={status} className="mb-3 rounded-[6px] border border-lot-hair p-3" />
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs font-bold text-gray-500 uppercase border-b border-gray-100">
-                <th className="py-2 px-2 text-left whitespace-nowrap">VIN</th>
-                <th className="py-2 px-2 text-left">Year</th>
-                <th className="py-2 px-2 text-left">Make</th>
-                <th className="py-2 px-2 text-left min-w-[100px]">Model *</th>
-                <th className="py-2 px-2 text-left">Trim</th>
-                <th className="py-2 px-2 text-left">Price</th>
-                <th className="py-2 px-2 text-left">Mileage</th>
+              <tr className="border-b border-lot-hair">
+                <th className="lot-label py-2 px-2 text-left whitespace-nowrap">VIN</th>
+                <th className="lot-label py-2 px-2 text-left">Year</th>
+                <th className="lot-label py-2 px-2 text-left">Make</th>
+                <th className="lot-label py-2 px-2 text-left min-w-[100px]">Model *</th>
+                <th className="lot-label py-2 px-2 text-left">Trim</th>
+                <th className="lot-label py-2 px-2 text-left">Price</th>
+                <th className="lot-label py-2 px-2 text-left">Mileage</th>
 
-                <th className="py-2 px-2 text-left">Body</th>
-                <th className="py-2 px-2 text-left">Trans.</th>
-                <th className="py-2 px-2 text-left">Engine</th>
-                <th className="py-2 px-2 text-left">Cyls</th>
-                <th className="py-2 px-2 text-left">Doors</th>
-                <th className="py-2 px-2 text-left">Drive</th>
-                <th className="py-2 px-2 text-left">Fuel</th>
-                <th className="py-2 px-2 text-left">Ext Color</th>
-                <th className="py-2 px-2 text-left">Int Color</th>
-                <th className="py-2 px-2 text-left min-w-[150px]">Notes</th>
-                <th className="py-2 px-2 text-left">Status</th>
-                <th className="py-2 px-2 text-left">Photos</th>
-                <th className="py-2 px-2 text-left bg-amber-50/60 border-l border-amber-200 whitespace-nowrap">Whose</th>
-                <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Bought</th>
-                <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Source</th>
-                <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Paid $</th>
-                <th className="py-2 px-2 text-left bg-amber-50/60 whitespace-nowrap">Fees $</th>
-                <th className="py-2 px-2"></th>
+                <th className="lot-label py-2 px-2 text-left">Body</th>
+                <th className="lot-label py-2 px-2 text-left">Trans.</th>
+                <th className="lot-label py-2 px-2 text-left">Engine</th>
+                <th className="lot-label py-2 px-2 text-left">Cyls</th>
+                <th className="lot-label py-2 px-2 text-left">Doors</th>
+                <th className="lot-label py-2 px-2 text-left">Drive</th>
+                <th className="lot-label py-2 px-2 text-left">Fuel</th>
+                <th className="lot-label py-2 px-2 text-left">Ext Color</th>
+                <th className="lot-label py-2 px-2 text-left">Int Color</th>
+                <th className="lot-label py-2 px-2 text-left min-w-[150px]">Notes</th>
+                <th className="lot-label py-2 px-2 text-left">Status</th>
+                <th className="lot-label py-2 px-2 text-left">Photos</th>
+                <th className="lot-label py-2 px-2 text-left bg-lot-ground border-l border-lot-hair whitespace-nowrap">Whose</th>
+                <th className="lot-label py-2 px-2 text-left bg-lot-ground whitespace-nowrap">Bought</th>
+                <th className="lot-label py-2 px-2 text-left bg-lot-ground whitespace-nowrap">Source</th>
+                <th className="lot-label py-2 px-2 text-left bg-lot-ground whitespace-nowrap">Paid $</th>
+                <th className="lot-label py-2 px-2 text-left bg-lot-ground whitespace-nowrap">Fees $</th>
+                <th className="lot-label py-2 px-2"></th>
               </tr>
             </thead>
             <tbody>
-              {batchRows.map((row) => (
-                <tr key={row.id} className="border-b border-gray-50 hover:bg-gray-50/50">
+              {batchRows.map((row, index) => (
+                <tr key={row.id} className="border-b border-lot-hair hover:bg-lot-ground/60">
                   <td className="py-1 px-1">
-                    <input className="input-field !py-1.5 text-xs w-36 uppercase font-mono" value={row.vin || ''} onChange={(e) => updateBatchRow(row.id, 'vin', e.target.value.toUpperCase())} placeholder="VIN" maxLength={17} />
+                    <input className="input-field min-h-11 text-xs w-36 uppercase" value={row.vin || ''} onChange={(e) => updateBatchRow(row.id, 'vin', e.target.value.toUpperCase())} placeholder="VIN" maxLength={17} />
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-20" value={row.year} onChange={(e) => updateBatchRow(row.id, 'year', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-20" value={row.year} onChange={(e) => updateBatchRow(row.id, 'year', e.target.value)}>
                       {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-32" value={row.make} onChange={(e) => updateBatchRow(row.id, 'make', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-32" value={row.make} onChange={(e) => updateBatchRow(row.id, 'make', e.target.value)}>
                       {MAKES.map((m) => <option key={m} value={m}>{m}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <input className="input-field !py-1.5 text-xs w-32" value={row.model} onChange={(e) => updateBatchRow(row.id, 'model', e.target.value)} placeholder="Model" />
+                    <input className="input-field min-h-11 text-xs w-32" value={row.model} onChange={(e) => updateBatchRow(row.id, 'model', e.target.value)} placeholder="Model" />
                   </td>
                   <td className="py-1 px-1">
-                    <input className="input-field !py-1.5 text-xs w-28" value={row.trim} onChange={(e) => updateBatchRow(row.id, 'trim', e.target.value)} placeholder="Trim" />
+                    <input className="input-field min-h-11 text-xs w-28" value={row.trim} onChange={(e) => updateBatchRow(row.id, 'trim', e.target.value)} placeholder="Trim" />
                   </td>
                   <td className="py-1 px-1">
-                    <input className={`input-field !py-1.5 text-xs w-24 ${parseInt(row.price) === 0 ? 'border-amber-400 bg-amber-50' : ''}`} type="number" value={row.price} onChange={(e) => updateBatchRow(row.id, 'price', e.target.value)} />
+                    <input className={`input-field min-h-11 text-xs w-24 ${parseInt(row.price) === 0 ? '!border-light-yellow' : ''}`} title={parseInt(row.price) === 0 ? 'Check this value' : undefined} type="number" value={row.price} onChange={(e) => updateBatchRow(row.id, 'price', e.target.value)} />
                   </td>
                   <td className="py-1 px-1">
-                    <input className={`input-field !py-1.5 text-xs w-24 ${parseInt(row.mileage) === 0 || row.mileage === '100000' ? 'border-amber-400 bg-amber-50' : ''}`} type="number" value={row.mileage} onChange={(e) => updateBatchRow(row.id, 'mileage', e.target.value)} />
+                    <input className={`input-field min-h-11 text-xs w-24 ${parseInt(row.mileage) === 0 || row.mileage === '100000' ? '!border-light-yellow' : ''}`} title={parseInt(row.mileage) === 0 || row.mileage === '100000' ? 'Check this value' : undefined} type="number" value={row.mileage} onChange={(e) => updateBatchRow(row.id, 'mileage', e.target.value)} />
                   </td>
 
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-28" value={row.body_type} onChange={(e) => updateBatchRow(row.id, 'body_type', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-28" value={row.body_type} onChange={(e) => updateBatchRow(row.id, 'body_type', e.target.value)}>
                       {BODY_TYPES.map((b) => <option key={b} value={b}>{b}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-28" value={row.transmission} onChange={(e) => updateBatchRow(row.id, 'transmission', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-28" value={row.transmission} onChange={(e) => updateBatchRow(row.id, 'transmission', e.target.value)}>
                       {TRANSMISSIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <input className="input-field !py-1.5 text-xs w-28" value={row.engine || ''} onChange={(e) => updateBatchRow(row.id, 'engine', e.target.value)} placeholder="Engine" />
+                    <input className="input-field min-h-11 text-xs w-28" value={row.engine || ''} onChange={(e) => updateBatchRow(row.id, 'engine', e.target.value)} placeholder="Engine" />
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-20" value={row.cylinders || ''} onChange={(e) => updateBatchRow(row.id, 'cylinders', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-20" value={row.cylinders || ''} onChange={(e) => updateBatchRow(row.id, 'cylinders', e.target.value)}>
                       <option value="">—</option>
                       {CYLINDERS.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-16" value={row.doors || ''} onChange={(e) => updateBatchRow(row.id, 'doors', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-16" value={row.doors || ''} onChange={(e) => updateBatchRow(row.id, 'doors', e.target.value)}>
                       <option value="">—</option>
                       {DOORS.map((d) => <option key={d} value={String(d)}>{d}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-20" value={row.drivetrain} onChange={(e) => updateBatchRow(row.id, 'drivetrain', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-20" value={row.drivetrain} onChange={(e) => updateBatchRow(row.id, 'drivetrain', e.target.value)}>
                       {DRIVETRAINS.map((d) => <option key={d} value={d}>{d}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-24" value={row.fuel_type} onChange={(e) => updateBatchRow(row.id, 'fuel_type', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-24" value={row.fuel_type} onChange={(e) => updateBatchRow(row.id, 'fuel_type', e.target.value)}>
                       {FUEL_TYPES.map((f) => <option key={f} value={f}>{f}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-24" value={row.exterior_color || ''} onChange={(e) => updateBatchRow(row.id, 'exterior_color', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-24" value={row.exterior_color || ''} onChange={(e) => updateBatchRow(row.id, 'exterior_color', e.target.value)}>
                       <option value="">—</option>
                       {EXTERIOR_COLORS.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-24" value={row.interior_color || ''} onChange={(e) => updateBatchRow(row.id, 'interior_color', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-24" value={row.interior_color || ''} onChange={(e) => updateBatchRow(row.id, 'interior_color', e.target.value)}>
                       <option value="">—</option>
                       {INTERIOR_COLORS.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
-                    <input className="input-field !py-1.5 text-xs w-40" value={row.condition_notes || ''} onChange={(e) => updateBatchRow(row.id, 'condition_notes', e.target.value)} placeholder="Notes..." />
+                    <input className="input-field min-h-11 text-xs w-40" value={row.condition_notes || ''} onChange={(e) => updateBatchRow(row.id, 'condition_notes', e.target.value)} placeholder="Notes..." />
                   </td>
                   <td className="py-1 px-1">
-                    <select className="input-field !py-1.5 text-xs w-24" value={row.listing_status} onChange={(e) => updateBatchRow(row.id, 'listing_status', e.target.value)}>
+                    <select className="input-field min-h-11 text-xs w-24" value={row.listing_status} onChange={(e) => updateBatchRow(row.id, 'listing_status', e.target.value)}>
                       {LISTING_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </td>
                   <td className="py-1 px-1">
                     <div className="flex items-center gap-1">
-                      <label className="cursor-pointer flex items-center gap-1 px-2 py-1.5 rounded-lg border border-dashed border-gray-300 hover:border-primary hover:bg-primary/5 transition-colors text-xs">
-                        <ImagePlus size={14} className="text-gray-400" />
-                        <span className="text-gray-500 font-medium">
+                      <label className="flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[6px] border border-dashed border-lot-hair px-2 text-xs hover:border-lot-ink">
+                        <ImagePlus size={14} className="text-lot-muted" />
+                        <span className="font-medium text-lot-muted">
                           {(batchFiles[row.id]?.length || 0) > 0 ? `${batchFiles[row.id].length}` : '+'}
                         </span>
                         <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => addBatchPhotos(row.id, e.target.files)} />
@@ -567,35 +576,35 @@ export default function BatchAddPage() {
                       {(batchFiles[row.id]?.length || 0) > 0 && (
                         <div className="flex gap-1">
                           {batchFiles[row.id].slice(0, 3).map((f, fi) => (
-                            <div key={fi} className="relative w-8 h-8 rounded overflow-hidden border border-gray-200 group">
-                              <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
-                              <button onClick={() => removeBatchPhoto(row.id, fi)} className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs">✕</button>
-                            </div>
+                            <button key={fi} type="button" aria-label={`Remove photo ${fi + 1}`} onClick={() => removeBatchPhoto(row.id, fi)} className="relative h-11 w-11 overflow-hidden rounded-[6px] border border-lot-hair">
+                              <img src={URL.createObjectURL(f)} alt="" className="h-full w-full object-cover" />
+                              <span className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-lot-band text-white"><X size={10} /></span>
+                            </button>
                           ))}
-                          {batchFiles[row.id].length > 3 && <span className="text-[10px] text-gray-400 self-center">+{batchFiles[row.id].length - 3}</span>}
+                          {batchFiles[row.id].length > 3 && <span className="self-center text-[10px] text-lot-muted">+{batchFiles[row.id].length - 3}</span>}
                         </div>
                       )}
                     </div>
                   </td>
-                  <td className="py-1 px-1 bg-amber-50/40 border-l border-amber-200">
-                    <select className="input-field !py-1.5 text-xs w-20" value={row.owner} onChange={(e) => updateBatchRow(row.id, 'owner', e.target.value)}>
+                  <td className="py-1 px-1 bg-lot-ground border-l border-lot-hair">
+                    <select className="input-field min-h-11 text-xs w-20" value={row.owner} onChange={(e) => updateBatchRow(row.id, 'owner', e.target.value)}>
                       {VEHICLE_OWNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </select>
                   </td>
-                  <td className="py-1 px-1 bg-amber-50/40">
-                    <input className="input-field !py-1.5 text-xs w-32" type="date" value={row.purchase_date} onChange={(e) => updateBatchRow(row.id, 'purchase_date', e.target.value)} />
+                  <td className="py-1 px-1 bg-lot-ground">
+                    <input className="input-field min-h-11 text-xs w-32" type="date" value={row.purchase_date} onChange={(e) => updateBatchRow(row.id, 'purchase_date', e.target.value)} />
                   </td>
-                  <td className="py-1 px-1 bg-amber-50/40">
-                    <input className="input-field !py-1.5 text-xs w-32" list="acquisition-sources-batch" value={row.acquisition_source} onChange={(e) => updateBatchRow(row.id, 'acquisition_source', e.target.value)} placeholder="Nepa" />
+                  <td className="py-1 px-1 bg-lot-ground">
+                    <input className="input-field min-h-11 text-xs w-32" list="acquisition-sources-batch" value={row.acquisition_source} onChange={(e) => updateBatchRow(row.id, 'acquisition_source', e.target.value)} placeholder="Nepa" />
                   </td>
-                  <td className="py-1 px-1 bg-amber-50/40">
-                    <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.purchase_price} onChange={(e) => updateBatchRow(row.id, 'purchase_price', e.target.value)} placeholder="0" />
+                  <td className="py-1 px-1 bg-lot-ground">
+                    <input className="input-field min-h-11 text-xs w-24" type="number" min={0} value={row.purchase_price} onChange={(e) => updateBatchRow(row.id, 'purchase_price', e.target.value)} placeholder="0" />
                   </td>
-                  <td className="py-1 px-1 bg-amber-50/40">
-                    <input className="input-field !py-1.5 text-xs w-24" type="number" min={0} value={row.extra_fees} onChange={(e) => updateBatchRow(row.id, 'extra_fees', e.target.value)} placeholder="0" />
+                  <td className="py-1 px-1 bg-lot-ground">
+                    <input className="input-field min-h-11 text-xs w-24" type="number" min={0} value={row.extra_fees} onChange={(e) => updateBatchRow(row.id, 'extra_fees', e.target.value)} placeholder="0" />
                   </td>
                   <td className="py-1 px-1">
-                    <button onClick={() => { setBatchRows((prev) => prev.filter((r) => r.id !== row.id)); setBatchFiles((prev) => { const n = {...prev}; delete n[row.id]; return n; }); }} className="text-gray-300 hover:text-red-500 p-1">
+                    <button onClick={() => { setBatchRows((prev) => prev.filter((r) => r.id !== row.id)); setBatchFiles((prev) => { const n = {...prev}; delete n[row.id]; return n; }); }} aria-label={`Remove row ${index + 1}`} className="flex h-11 w-11 items-center justify-center text-lot-muted hover:text-lot-ink">
                       <Trash2 size={14} />
                     </button>
                   </td>
@@ -608,7 +617,7 @@ export default function BatchAddPage() {
         <div className="mt-4 flex items-center justify-between">
           <button
             onClick={() => setBatchRows((prev) => [...prev, emptyBatchRow()])}
-            className="flex items-center gap-2 text-primary font-bold text-sm hover:underline"
+            className="btn-admin-outline"
           >
             <Plus size={16} /> Add Another Row
           </button>

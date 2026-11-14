@@ -32,7 +32,7 @@ function SelectField({ label, value, onChange, options, required }: {
     : (options as { value: string; label: string }[]);
   return (
     <div>
-      <label className="block text-xs font-bold text-gray-500 uppercase mb-1">{label}{required && ' *'}</label>
+      <label className="lot-label mb-1 block">{label}{required && ' *'}</label>
       <select className="input-field" value={value} onChange={(e) => onChange(e.target.value)}>
         {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -207,8 +207,8 @@ export default function EditVehiclePage() {
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <button onClick={() => router.push('/admin/inventory')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm font-medium">
-          <ArrowLeft size={16} /> Back to Inventory
+        <button onClick={() => router.push('/admin/inventory')} className="flex min-h-11 items-center gap-2 text-sm font-bold text-lot-muted hover:text-lot-ink">
+          <ArrowLeft size={16} /> Back to Cars
         </button>
         <button onClick={() => handleSave()} disabled={saving} className="btn-admin">
           <Save size={16} /> {saving ? 'Saving...' : 'Save Vehicle'}
@@ -217,12 +217,12 @@ export default function EditVehiclePage() {
 
       {/* Basic Info */}
       <div className="admin-card">
-        <h2 className="text-lg font-bold mb-4">Vehicle Information</h2>
+        <h2 className="mb-4 text-[15px] font-bold">Vehicle Information</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <SelectField label="Year" value={form.year} onChange={(v) => u('year', v)} options={YEARS} required />
           <SelectField label="Make" value={form.make} onChange={(v) => u('make', v)} options={MAKES} required />
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Model *</label>
+            <label className="lot-label mb-1 block">Model *</label>
             <input 
               list="admin-model-list"
               className="input-field" 
@@ -238,14 +238,14 @@ export default function EditVehiclePage() {
             )}
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Trim</label>
+            <label className="lot-label mb-1 block">Trim</label>
             <input className="input-field" value={form.trim} onChange={(e) => u('trim', e.target.value)} placeholder="LX" />
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Mileage *</label>
-            <input className="input-field" type="number" value={form.mileage} onChange={(e) => u('mileage', parseInt(e.target.value) || 0)} />
+            <label className="lot-label mb-1 block">Mileage *</label>
+            <input className="input-field tabular" type="number" value={form.mileage} onChange={(e) => u('mileage', parseInt(e.target.value) || 0)} />
           </div>
           <SelectField label="Body Type" value={form.body_type} onChange={(v) => u('body_type', v)} options={BODY_TYPES} />
           <SelectField label="Transmission" value={form.transmission} onChange={(v) => u('transmission', v)} options={TRANSMISSIONS} />
@@ -256,7 +256,7 @@ export default function EditVehiclePage() {
           <SelectField label="Cylinders" value={form.cylinders} onChange={(v) => u('cylinders', v)} options={['', ...CYLINDERS].map(c => ({ value: c, label: c || 'Not Set' }))} />
           <SelectField label="Doors" value={String(form.doors)} onChange={(v) => u('doors', parseInt(v))} options={DOORS.map(d => ({ value: String(d), label: String(d) }))} />
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Engine</label>
+            <label className="lot-label mb-1 block">Engine</label>
             <input className="input-field" value={form.engine} onChange={(e) => u('engine', e.target.value)} placeholder="2.0L 4-Cyl" />
           </div>
         </div>
@@ -264,13 +264,13 @@ export default function EditVehiclePage() {
           <SelectField label="Exterior Color" value={form.exterior_color} onChange={(v) => u('exterior_color', v)} options={['', ...EXTERIOR_COLORS].map(c => ({ value: c, label: c || '—' }))} />
           <SelectField label="Interior Color" value={form.interior_color} onChange={(v) => u('interior_color', v)} options={['', ...INTERIOR_COLORS].map(c => ({ value: c, label: c || '—' }))} />
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Stock #</label>
-            <div className="input-field bg-gray-50 font-mono font-bold text-gray-700 select-all">
+            <label className="lot-label mb-1 block">Stock #</label>
+            <div className="input-field select-all bg-lot-ground font-bold tabular text-lot-ink">
               {form.stock_number || '—'}
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">VIN</label>
+            <label className="lot-label mb-1 block">VIN</label>
             <div className="flex gap-2">
               <input className="input-field flex-1 uppercase" value={form.vin} onChange={(e) => u('vin', e.target.value.toUpperCase())} placeholder="1HGBH41JXMN109186" maxLength={17} />
               <VinScannerButton
@@ -282,24 +282,24 @@ export default function EditVehiclePage() {
                 type="button" 
                 onClick={() => lookup(form.vin)} 
                 disabled={vinLoading || !form.vin} 
-                className="bg-primary text-white px-3 py-2 rounded-xl text-sm font-bold flex items-center gap-1 hover:bg-primary/90 disabled:opacity-50"
+                className="btn-admin !px-3 disabled:opacity-50"
               >
-                <Search size={14} /> {vinLoading ? '...' : 'Lookup'}
+                <Search size={14} /> {vinLoading ? 'Looking up…' : 'Lookup'}
               </button>
             </div>
-            {vinError && <p className="text-red-500 text-xs mt-1">{vinError}</p>}
-            {vinSuccess && <p className="text-green-600 text-xs mt-1 font-bold">{vinSuccess}</p>}
+            {vinError && <p role="alert" className="mt-1 text-xs font-bold text-light-red">{vinError}</p>}
+            {vinSuccess && <Notices lines={[{ tone: 'ok', text: vinSuccess }]} className="mt-1 [&_ul]:!text-xs" />}
           </div>
         </div>
       </div>
 
       {/* Pricing */}
       <div className="admin-card">
-        <h2 className="text-lg font-bold mb-4">Pricing</h2>
+        <h2 className="mb-4 text-[15px] font-bold">Pricing</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Price *</label>
-            <input className="input-field" type="number" value={form.price} onChange={(e) => u('price', parseInt(e.target.value) || 0)} />
+            <label className="lot-label mb-1 block">Price *</label>
+            <input className="input-field tabular" type="number" value={form.price} onChange={(e) => u('price', parseInt(e.target.value) || 0)} />
           </div>
         </div>
       </div>
@@ -311,7 +311,7 @@ export default function EditVehiclePage() {
         hint="Fill in what you know. Saving writes these to the intake sheet."
       >
         {legacy && (
-          <p className="mt-4 text-xs text-gray-400">Recorded earlier, kept as is: {legacy}</p>
+          <p className="mt-4 text-xs text-lot-muted">Recorded earlier, kept as is: {legacy}</p>
         )}
       </PurchaseFields>
 
@@ -319,7 +319,7 @@ export default function EditVehiclePage() {
 
       {/* Status & Labels */}
       <div className="admin-card">
-        <h2 className="text-lg font-bold mb-4">Status & Labels</h2>
+        <h2 className="mb-4 text-[15px] font-bold">Status & Labels</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <SelectField
             label="Listing Status"
@@ -334,41 +334,41 @@ export default function EditVehiclePage() {
             options={FEATURED_LABELS.map(l => ({ value: l, label: l || 'None' }))}
           />
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Inspection</label>
+            <label className="lot-label mb-1 block">Inspection</label>
             <select className="input-field" value={form.inspection_status || ''} onChange={(e) => u('inspection_status', e.target.value || null)}>
               <option value="">Not Set</option>
-              <option value="pass">Pass ✅</option>
-              <option value="fail">Fail ❌</option>
+              <option value="pass">Pass</option>
+              <option value="fail">Fail</option>
             </select>
           </div>
         </div>
         <div className="mt-4">
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Vehicle History Report URL</label>
+          <label className="lot-label mb-1 block">Vehicle History Report URL</label>
           <input className="input-field" value={form.history_report_url} onChange={(e) => u('history_report_url', e.target.value)} placeholder="https://..." />
         </div>
         <div className="mt-4">
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Condition Notes</label>
+          <label className="lot-label mb-1 block">Condition Notes</label>
           <textarea className="input-field resize-none" rows={3} value={form.condition_notes} onChange={(e) => u('condition_notes', e.target.value)} placeholder="Describe the vehicle condition..." />
         </div>
       </div>
 
       {/* Photos */}
       <div className="admin-card">
-        <h2 className="text-lg font-bold mb-4">Photos ({photos.length})</h2>
-        <p className="text-xs text-gray-400 mb-4">First photo is the hero/thumbnail image. Drag and drop to reorder.</p>
+        <h2 className="mb-4 text-[15px] font-bold">Photos ({photos.length})</h2>
+        <p className="mb-4 text-xs text-lot-muted">First photo is the hero/thumbnail image. Drag and drop to reorder.</p>
         <label 
           onDragOver={handleDragOver}
           onDrop={handleDropFiles}
-          className={`flex items-center justify-center gap-2 p-6 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors mb-4 ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
+          className={`mb-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-dashed border-lot-hair p-6 transition-colors hover:border-lot-ink hover:bg-lot-ground ${uploading ? 'pointer-events-none opacity-50' : ''}`}
         >
-          <Upload size={20} className="text-gray-400" />
-          <span className="text-sm text-gray-500 font-medium">{uploading ? 'Uploading...' : 'Click or drop photos here to upload'}</span>
+          <Upload size={20} className="text-lot-muted" />
+          <span className="text-sm font-medium text-lot-muted">{uploading ? 'Uploading...' : 'Click or drop photos here to upload'}</span>
           <input type="file" accept="image/*" multiple className="hidden" onChange={handlePhotoUpload} />
         </label>
 
         {/* What the intake sheet did on the last save. Never silent: a sheet
             write that reports nothing looks exactly like one that worked. */}
-        <Notices lines={status} className="rounded border border-gray-200 p-3" />
+        <Notices lines={status} className="mb-4 rounded-[6px] border border-lot-hair p-3" />
 
         {/* Intake-sheet link. The fallback for a car that entered outside this
             flow — anything added here writes its own row. */}
@@ -386,14 +386,14 @@ export default function EditVehiclePage() {
                 onTouchStart={handleTouchStart(i)}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd(i)}
-                className={`relative group rounded-lg overflow-hidden border cursor-move transition-transform ${
-                  touchDragIndex === i ? 'border-primary scale-105 shadow-lg z-10' : 'border-gray-200'
+                className={`relative cursor-move overflow-hidden rounded-[6px] border transition-transform ${
+                  touchDragIndex === i ? 'z-10 scale-105 border-lot-ink shadow-[0_6px_16px_rgba(0,0,0,0.25)]' : 'border-lot-hair'
                 }`}
               >
                 <img src={getOptimizedImageUrl(photo.public_url)} alt={`Photo ${i + 1}`} className="w-full h-28 object-cover pointer-events-none" />
-                {i === 0 && <span className="absolute top-1 left-1 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full">HERO</span>}
-                <button type="button" onClick={(e) => { e.preventDefault(); deletePhoto(photo); }} className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity z-10">
-                  <X size={12} />
+                {i === 0 && <span className="absolute left-1 top-1 rounded-full bg-lot-band px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-white">HERO</span>}
+                <button type="button" aria-label={`Delete photo ${i + 1}`} onClick={(e) => { e.preventDefault(); deletePhoto(photo); }} className="absolute right-0 top-0 z-10 flex h-11 w-11 items-center justify-center">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-lot-band text-white"><X size={14} /></span>
                 </button>
               </div>
             ))}

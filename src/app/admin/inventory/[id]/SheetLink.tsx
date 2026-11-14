@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Notices from '@/components/admin/Notices';
 
 /**
  * Links this vehicle's stock number to its row in Ty's intake sheet.
@@ -77,63 +78,66 @@ export default function SheetLink({ stockNumber }: { stockNumber: string }) {
 
   if (!stockNumber) {
     return (
-      <div className="rounded border border-gray-200 p-4 text-sm text-gray-500">
+      <div className="rounded-[6px] border border-lot-hair p-4 text-sm text-lot-muted">
         Give this vehicle a stock number to link it to the intake sheet.
       </div>
     );
   }
 
   return (
-    <div className="rounded border border-gray-200 p-4">
-      <h3 className="font-medium">Intake sheet</h3>
+    <div className="rounded-[6px] border border-lot-hair p-4">
+      <h3 className="text-[15px] font-bold">Intake sheet</h3>
 
-      {loading && <p className="mt-2 text-sm text-gray-500">Reading the sheet…</p>}
+      {loading && <p className="mt-2 text-sm text-lot-muted">Reading the sheet…</p>}
 
       {error && (
-        <div className="mt-2 rounded bg-red-50 p-2 text-sm text-red-700">
+        <div role="alert" className="mt-2 rounded-[6px] border border-light-red bg-white p-3 text-sm font-bold text-light-red">
           {error}{' '}
-          <button type="button" onClick={load} className="underline">
+          <button type="button" onClick={load} className="min-h-11 underline">
             Try again
           </button>
         </div>
       )}
 
       {!loading && linked && (
-        <p className="mt-2 text-sm text-green-700">
-          {stockNumber} is on row {linked.row} — {linked.year} {linked.make} {linked.model}
-          {linked.miles ? `, ${linked.miles}` : ''}
-          {linked.purchaseDate ? `, bought ${linked.purchaseDate}` : ''}.
-        </p>
+        <Notices
+          className="mt-2"
+          lines={[{
+            tone: 'ok',
+            text: `${stockNumber} is on row ${linked.row} — ${linked.year} ${linked.make} ${linked.model}${
+              linked.miles ? `, ${linked.miles}` : ''}${linked.purchaseDate ? `, bought ${linked.purchaseDate}` : ''}.`,
+          }]}
+        />
       )}
 
       {!loading && !linked && (
         <>
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-2 text-sm text-lot-muted">
             {stockNumber} is not on the sheet yet. Pick the row for this car — most
             recent purchases first.
           </p>
           {rows.length === 0 && (
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm text-lot-muted">
               Every row on the sheet already has a stock number. If this car is not
               on the sheet, add it there first.
             </p>
           )}
-          <ul className="mt-3 divide-y divide-gray-100">
+          <ul className="mt-3 divide-y divide-lot-hair">
             {rows.map((r) => (
               <li key={r.row} className="flex items-center justify-between gap-3 py-2">
                 <span className="text-sm">
-                  <span className="text-gray-400">row {r.row}</span>{' '}
+                  <span className="tabular text-lot-muted">row {r.row}</span>{' '}
                   {r.year} {r.make} {r.model}
                   {r.miles ? `, ${r.miles}` : ''}
                   {r.purchaseDate ? (
-                    <span className="text-gray-500"> · bought {r.purchaseDate}</span>
+                    <span className="text-lot-muted"> · bought {r.purchaseDate}</span>
                   ) : null}
                 </span>
                 <button
                   type="button"
                   onClick={() => link(r.row)}
                   disabled={saving !== null}
-                  className="shrink-0 rounded bg-gray-900 px-3 py-1 text-xs text-white disabled:opacity-50"
+                  className="btn-admin-outline !px-3 shrink-0 disabled:opacity-50"
                 >
                   {saving === r.row ? 'Linking…' : 'This one'}
                 </button>

@@ -55,18 +55,18 @@ export default function AcquisitionStep({
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="admin-card">
-        <h2 className="text-lg font-bold">Step 1 — Acquisition</h2>
-        <p className="mt-1 text-sm text-gray-500">
+        <h2 className="text-[15px] font-bold">Step 1 — Acquisition</h2>
+        <p className="mt-1 text-sm text-lot-muted">
           What this car cost to get. Saving writes the row on the intake sheet, so
           nobody has to type it there.
         </p>
 
         {/* VIN first: one decode fills year, make and model below it. */}
         <div className="mt-5">
-          <label className="block text-xs font-bold text-gray-500 uppercase mb-1">VIN</label>
+          <label className="lot-label mb-1 block">VIN</label>
           <div className="flex gap-2">
             <input
-              className="input-field flex-1 uppercase font-mono"
+              className="input-field flex-1 uppercase"
               value={form.vin}
               onChange={(e) => onChange('vin', e.target.value.toUpperCase())}
               placeholder="1HGBH41JXMN109186"
@@ -77,30 +77,30 @@ export default function AcquisitionStep({
               type="button"
               onClick={onDecodeVin}
               disabled={vinLoading || form.vin.length < 11}
-              className="btn-primary py-2 px-4 text-sm disabled:opacity-50 flex items-center gap-2"
+              className="btn-admin !px-4 disabled:opacity-50"
             >
               <Search size={14} /> {vinLoading ? 'Decoding…' : 'Decode'}
             </button>
           </div>
-          {vinError && <p className="mt-1 text-xs text-red-600">{vinError}</p>}
-          {vinSuccess && <p className="mt-1 text-xs text-green-700">{vinSuccess}</p>}
+          {vinError && <p role="alert" className="mt-1 text-xs font-bold text-light-red">{vinError}</p>}
+          {vinSuccess && <Notices lines={[{ tone: 'ok', text: vinSuccess }]} className="mt-1 [&_ul]:!text-xs" />}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Year *</label>
+            <label className="lot-label mb-1 block">Year *</label>
             <select className="input-field" value={form.year} onChange={(e) => onChange('year', e.target.value)}>
               {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Make *</label>
+            <label className="lot-label mb-1 block">Make *</label>
             <select className="input-field" value={form.make} onChange={(e) => onChange('make', e.target.value)}>
               {MAKES.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Model *</label>
+            <label className="lot-label mb-1 block">Model *</label>
             <input
               className="input-field"
               value={form.model}
@@ -109,15 +109,15 @@ export default function AcquisitionStep({
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Mileage</label>
+            <label className="lot-label mb-1 block">Mileage</label>
             <input
-              className="input-field"
+              className="input-field tabular"
               type="number"
               value={form.mileage || ''}
               onChange={(e) => onChange('mileage', parseInt(e.target.value, 10) || 0)}
               placeholder="188000"
             />
-            <p className="mt-1 text-xs text-gray-400">Written to the sheet as 188k.</p>
+            <p className="mt-1 text-xs text-lot-muted">Written to the sheet as 188k.</p>
           </div>
         </div>
       </div>
@@ -145,7 +145,7 @@ export default function AcquisitionStep({
         </button>
       </div>
       {!ready && (
-        <p className="text-right text-xs text-gray-400">A model is needed before this can be saved.</p>
+        <p className="text-right text-xs text-lot-muted">A model is needed before this can be saved.</p>
       )}
     </div>
   );

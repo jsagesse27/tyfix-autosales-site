@@ -120,8 +120,8 @@ export default function BuyVehiclePage() {
 
   return (
     <div className="space-y-4">
-      <button onClick={() => router.push('/admin/inventory')} className="flex items-center gap-2 text-gray-500 hover:text-gray-900 text-sm font-medium">
-        <ArrowLeft size={16} /> Back to Inventory
+      <button onClick={() => router.push('/admin/inventory')} className="flex min-h-11 items-center gap-2 text-sm font-bold text-lot-muted hover:text-lot-ink">
+        <ArrowLeft size={16} /> Back to Cars
       </button>
       <AcquisitionStep
         form={form}
