@@ -54,7 +54,7 @@ export function useVinLookup(
           });
           return next;
         });
-        setVinSuccess(`✅ ${fillCount} fields auto-filled`);
+        setVinSuccess(`${fillCount} fields auto-filled`);
         setTimeout(() => setVinSuccess(''), 3000);
       }
     } catch {
@@ -79,7 +79,7 @@ export function useVinLookup(
       return next;
     });
     setOverrideData(null);
-    setVinSuccess(`✅ ${count} field${count !== 1 ? 's' : ''} updated`);
+    setVinSuccess(`${count} field${count !== 1 ? 's' : ''} updated`);
     setTimeout(() => setVinSuccess(''), 3000);
   };
 

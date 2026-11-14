@@ -16,6 +16,7 @@ import { generateVehicleSlug } from '@/lib/slug';
 import { decodeBatchVins, VinDecodeResult } from '@/lib/vpic';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import { uploadVehiclePhoto, writeToIntakeSheet } from '../vehicle-io';
+import Notices, { type Notice } from '@/components/admin/Notices';
 
 // Batch upload row type
 interface BatchRow {
@@ -51,7 +52,8 @@ export default function BatchAddPage() {
   const supabase = createClient();
 
   const [saving, setSaving] = useState(false);
-  const [sheetStatus, setSheetStatus] = useState('');
+  /** What the last save did: failed cars, photo uploads, the intake sheet. Stays until the next save. */
+  const [status, setStatus] = useState<Notice[]>([]);
 
   // Batch state
   const [batchRows, setBatchRows] = useState<BatchRow[]>([emptyBatchRow(), emptyBatchRow(), emptyBatchRow()]);
@@ -63,51 +65,56 @@ export default function BatchAddPage() {
   const [activeTab, setActiveTab] = useState<'paste' | 'csv' | 'scanner'>('paste');
   const [pasteText, setPasteText] = useState('');
   const [isDecodingBatch, setIsDecodingBatch] = useState(false);
-  const [batchDecodeMsg, setBatchDecodeMsg] = useState('');
+  const [decodeNotices, setDecodeNotices] = useState<Notice[]>([]);
   const [scannerVin, setScannerVin] = useState('');
 
-  const appendDecodedVins = (results: VinDecodeResult[]) => {
-    let toAdd = results.slice(0, 50);
-    if (results.length > 50) {
-      alert(`Warning: NHTSA API is limited to 50 VINs per request. Truncated from ${results.length} to 50.`);
-    }
-    
-    setBatchRows(prev => {
-      const existingVins = new Set(prev.map(r => r.vin).filter(Boolean));
-      const newRows: BatchRow[] = [];
-      let skipped = 0;
+  /** Rows after adding decoded VINs, skipping any VIN already in the table. Pure, so the row update and the message agree. */
+  const mergeDecoded = (prev: BatchRow[], toAdd: VinDecodeResult[]) => {
+    const existingVins = new Set(prev.map(r => r.vin).filter(Boolean));
+    const newRows: BatchRow[] = [];
+    let skipped = 0;
 
-      toAdd.forEach(res => {
-        if (existingVins.has(res.vin)) {
-          skipped++;
-          return;
-        }
-        
-        newRows.push({
-          ...emptyBatchRow(),
-          vin: res.vin,
-          year: res.year || '2012',
-          make: res.make || 'Honda',
-          model: res.model || '',
-          trim: res.trim || '',
-          price: '0',
-          body_type: res.body_type || 'Sedan',
-          transmission: res.transmission || 'Automatic',
-          fuel_type: res.fuel_type || 'Gasoline',
-          drivetrain: res.drivetrain || 'FWD',
-          listing_status: DEFAULT_LISTING_STATUS,
-          engine: res.engine || '',
-          cylinders: res.cylinders || '',
-          doors: res.doors || '4',
-        });
-        existingVins.add(res.vin);
+    toAdd.forEach(res => {
+      if (existingVins.has(res.vin)) {
+        skipped++;
+        return;
+      }
+
+      newRows.push({
+        ...emptyBatchRow(),
+        vin: res.vin,
+        year: res.year || '2012',
+        make: res.make || 'Honda',
+        model: res.model || '',
+        trim: res.trim || '',
+        price: '0',
+        body_type: res.body_type || 'Sedan',
+        transmission: res.transmission || 'Automatic',
+        fuel_type: res.fuel_type || 'Gasoline',
+        drivetrain: res.drivetrain || 'FWD',
+        listing_status: DEFAULT_LISTING_STATUS,
+        engine: res.engine || '',
+        cylinders: res.cylinders || '',
+        doors: res.doors || '4',
       });
-
-      if (skipped > 0) alert(`Skipped ${skipped} duplicate VIN(s) already in the table.`);
-      
-      const currentHasData = prev.some(r => r.vin || r.model);
-      return currentHasData ? [...prev, ...newRows] : newRows;
+      existingVins.add(res.vin);
     });
+
+    const currentHasData = prev.some(r => r.vin || r.model);
+    return { rows: currentHasData ? [...prev, ...newRows] : newRows, skipped };
+  };
+
+  /** Adds the rows and returns the warnings to show: the 50-VIN cap and skipped duplicates. */
+  const appendDecodedVins = (results: VinDecodeResult[]): Notice[] => {
+    const toAdd = results.slice(0, 50);
+    setBatchRows(prev => mergeDecoded(prev, toAdd).rows);
+    const notices: Notice[] = [];
+    if (results.length > 50) {
+      notices.push({ tone: 'warn', text: `Only the first 50 VINs were decoded; NHTSA takes 50 per request. ${results.length - 50} were left out.` });
+    }
+    const { skipped } = mergeDecoded(batchRows, toAdd);
+    if (skipped > 0) notices.push({ tone: 'warn', text: `Skipped ${skipped} duplicate VIN(s) already in the table.` });
+    return notices;
   };
 
   const handlePasteDecode = async () => {
@@ -115,16 +122,13 @@ export default function BatchAddPage() {
     if (vins.length === 0) return;
     
     setIsDecodingBatch(true);
-    setBatchDecodeMsg('');
+    setDecodeNotices([]);
     try {
       const results = await decodeBatchVins(vins);
-      appendDecodedVins(results);
-      setBatchDecodeMsg(`✅ Decoded ${Math.min(results.length, 50)} VIN(s)`);
+      setDecodeNotices([{ tone: 'ok', text: `Decoded ${Math.min(results.length, 50)} VIN(s)` }, ...appendDecodedVins(results)]);
       setPasteText('');
-      setTimeout(() => setBatchDecodeMsg(''), 3000);
     } catch (e: any) {
-      setBatchDecodeMsg('❌ Failed to decode VINs');
-      setTimeout(() => setBatchDecodeMsg(''), 3000);
+      setDecodeNotices([{ tone: 'fail', text: 'Failed to decode VINs' }]);
     } finally {
       setIsDecodingBatch(false);
     }
@@ -147,15 +151,12 @@ export default function BatchAddPage() {
       if (vins.length === 0) return;
 
       setIsDecodingBatch(true);
-      setBatchDecodeMsg('');
+      setDecodeNotices([]);
       try {
         const results = await decodeBatchVins(vins);
-        appendDecodedVins(results);
-        setBatchDecodeMsg(`✅ Decoded ${Math.min(results.length, 50)} VIN(s) from CSV`);
-        setTimeout(() => setBatchDecodeMsg(''), 3000);
+        setDecodeNotices([{ tone: 'ok', text: `Decoded ${Math.min(results.length, 50)} VIN(s) from CSV` }, ...appendDecodedVins(results)]);
       } catch (err) {
-        setBatchDecodeMsg('❌ Failed to decode CSV');
-        setTimeout(() => setBatchDecodeMsg(''), 3000);
+        setDecodeNotices([{ tone: 'fail', text: 'Failed to decode CSV' }]);
       } finally {
         setIsDecodingBatch(false);
       }
@@ -169,16 +170,13 @@ export default function BatchAddPage() {
     if (scannerVin.length < 11) return;
     
     setIsDecodingBatch(true);
-    setBatchDecodeMsg('');
+    setDecodeNotices([]);
     try {
       const results = await decodeBatchVins([scannerVin]);
-      appendDecodedVins(results);
-      setBatchDecodeMsg(`✅ Scanned & added: ${scannerVin}`);
-      setTimeout(() => setBatchDecodeMsg(''), 2000);
+      setDecodeNotices([{ tone: 'ok', text: `Scanned and added: ${scannerVin}` }, ...appendDecodedVins(results)]);
       setScannerVin('');
     } catch (err) {
-      setBatchDecodeMsg('❌ Failed to scan VIN');
-      setTimeout(() => setBatchDecodeMsg(''), 3000);
+      setDecodeNotices([{ tone: 'fail', text: 'Failed to scan VIN' }]);
     } finally {
       setIsDecodingBatch(false);
     }
@@ -214,11 +212,11 @@ export default function BatchAddPage() {
         if (imported.length > 0) {
           decodeBatchVins(imported.map(item => item.vin)).then(results => {
             const byVin = new Map(results.map(r => [norm(r.vin), r]));
-            appendDecodedVins(imported.map(item => byVin.get(norm(item.vin)) ?? {
+            setDecodeNotices(appendDecodedVins(imported.map(item => byVin.get(norm(item.vin)) ?? {
               vin: item.vin, year: item.year, make: item.make, model: item.model,
               trim: '', body_type: '', transmission: '', fuel_type: '',
               drivetrain: '', cylinders: '', doors: '', engine: '',
-            }));
+            })));
           });
         }
       }
@@ -231,10 +229,12 @@ export default function BatchAddPage() {
   const handleBatchSave = async () => {
     setSaving(true);
     setBatchSaved(0);
-    setSheetStatus('');
+    setStatus([]);
     const valid = batchRows.filter((r) => r.model.trim() !== '');
     const failed: string[] = [];
     const savedIds: string[] = [];
+    let photosTried = 0;
+    let photosFailed = 0;
 
     for (let i = 0; i < valid.length; i++) {
       const r = valid[i];
@@ -288,7 +288,8 @@ export default function BatchAddPage() {
         if (rowFiles.length > 0) {
           setBatchStatus(`Compressing and uploading ${rowFiles.length} photo${rowFiles.length > 1 ? 's' : ''} for ${r.year} ${r.make} ${r.model}...`);
           for (let j = 0; j < rowFiles.length; j++) {
-            await uploadVehiclePhoto(supabase, data.id, rowFiles[j], j);
+            photosTried++;
+            if (!(await uploadVehiclePhoto(supabase, data.id, rowFiles[j], j))) photosFailed++;
           }
         }
       }
@@ -300,21 +301,26 @@ export default function BatchAddPage() {
     // vehicle, so the sheet rows carry what Supabase stored, not what the grid
     // still has on screen.
     let sheetOk = true;
+    let sheetLines: Notice[] = [];
     if (savedIds.length > 0) {
       setBatchStatus(`Writing ${savedIds.length} row(s) to the intake sheet...`);
       const sheet = await writeToIntakeSheet(savedIds);
       sheetOk = sheet.ok;
-      setSheetStatus(sheet.lines.map((l) => l.text).join('\n'));
+      sheetLines = sheet.lines;
     }
 
+    setStatus([
+      ...failed.map((text) => ({ tone: 'fail' as const, text })),
+      ...(photosFailed
+        ? [{ tone: 'warn' as const, text: `${photosFailed} of ${photosTried} photos did not upload. The car is saved; add them again from its page.` }]
+        : []),
+      ...sheetLines,
+    ]);
     setBatchStatus('');
     setSaving(false);
-    if (failed.length > 0) {
-      alert(`⚠️ ${failed.length} vehicle(s) failed to save:\n\n${failed.join('\n')}`);
-    }
-    // Stay on the page when the sheet needs attention, or the only message
-    // saying so scrolls away with the route change.
-    if (sheetOk && failed.length === 0) {
+    // Stay on the page when anything needs attention (a car, a photo, the sheet),
+    // or the only message saying so leaves with the route change.
+    if (sheetOk && failed.length === 0 && photosFailed === 0) {
       router.push('/admin/inventory');
       router.refresh();
     }
@@ -399,16 +405,13 @@ export default function BatchAddPage() {
                     // Auto-submit after camera scan
                     setTimeout(async () => {
                       setIsDecodingBatch(true);
-                      setBatchDecodeMsg('');
+                      setDecodeNotices([]);
                       try {
                         const results = await decodeBatchVins([vin]);
-                        appendDecodedVins(results);
-                        setBatchDecodeMsg(`✅ Camera scanned & added: ${vin}`);
-                        setTimeout(() => setBatchDecodeMsg(''), 2000);
+                        setDecodeNotices([{ tone: 'ok', text: `Camera scanned and added: ${vin}` }, ...appendDecodedVins(results)]);
                         setScannerVin('');
                       } catch {
-                        setBatchDecodeMsg('❌ Failed to decode scanned VIN');
-                        setTimeout(() => setBatchDecodeMsg(''), 3000);
+                        setDecodeNotices([{ tone: 'fail', text: 'Failed to decode scanned VIN' }]);
                       } finally {
                         setIsDecodingBatch(false);
                       }
@@ -420,11 +423,7 @@ export default function BatchAddPage() {
             </div>
           )}
           
-          {batchDecodeMsg && (
-            <div className={`mt-3 p-3 rounded-lg text-sm font-medium text-center ${batchDecodeMsg.startsWith('✅') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-              {batchDecodeMsg}
-            </div>
-          )}
+          <Notices lines={decodeNotices} className="mt-3" />
         </div>
       </div>
 
@@ -439,9 +438,7 @@ export default function BatchAddPage() {
         <datalist id="acquisition-sources-batch">
           {ACQUISITION_SOURCES.map((src) => <option key={src} value={src} />)}
         </datalist>
-        {sheetStatus && (
-          <div className="mb-3 rounded border border-gray-200 p-3 text-sm whitespace-pre-line">{sheetStatus}</div>
-        )}
+        <Notices lines={status} className="mb-3 rounded border border-gray-200 p-3" />
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

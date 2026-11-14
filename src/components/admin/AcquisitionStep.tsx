@@ -4,6 +4,7 @@ import { Save, ArrowRight, Search } from 'lucide-react';
 import { YEARS, MAKES } from '@/lib/constants';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import PurchaseFields, { type PurchaseFieldValues } from '@/components/admin/PurchaseFields';
+import Notices, { type Notice } from '@/components/admin/Notices';
 
 /**
  * Step 1 of adding a car: what it cost to get it.
@@ -39,7 +40,7 @@ type Props = {
   vinError: string;
   vinSuccess: string;
   saving: boolean;
-  status: string;
+  status: Notice[];
   onContinue: () => void;
   onFinishLater: () => void;
 };
@@ -123,9 +124,7 @@ export default function AcquisitionStep({
 
       <PurchaseFields form={form} onChange={onChange} />
 
-      {status && (
-        <div className="admin-card text-sm whitespace-pre-line">{status}</div>
-      )}
+      {status.length > 0 && <Notices lines={status} className="admin-card" />}
 
       <div className="flex flex-col sm:flex-row gap-3 sm:justify-end">
         <button

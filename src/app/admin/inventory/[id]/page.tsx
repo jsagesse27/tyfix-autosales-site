@@ -20,6 +20,7 @@ import PurchaseFields from '@/components/admin/PurchaseFields';
 import SaleFields from '@/components/admin/SaleFields';
 import { uploadVehiclePhoto, writeToIntakeSheet } from '../vehicle-io';
 import { useVinLookup } from '../useVinLookup';
+import Notices, { type Notice } from '@/components/admin/Notices';
 
 // Reusable dropdown component
 function SelectField({ label, value, onChange, options, required }: {
@@ -52,7 +53,8 @@ export default function EditVehiclePage() {
   const [form, setForm] = useState(emptyVehicleForm);
   /** Old purchase-card values on this car, shown read-only. Kept out of `form` so `...form` cannot carry them. */
   const [legacy, setLegacy] = useState('');
-  const [sheetStatus, setSheetStatus] = useState('');
+  /** What the last save or upload did. Stays until the next one. */
+  const [status, setStatus] = useState<Notice[]>([]);
 
   const { vinLoading, vinError, vinSuccess, lookup, overrideData, applyOverride, cancelOverride } =
     useVinLookup(form, setForm, { askBeforeReplacing: true });
@@ -99,16 +101,16 @@ export default function EditVehiclePage() {
   /** Save the car, then update its row on the intake sheet. The sheet never blocks the vehicle record; the status line is the report. */
   const handleSave = async () => {
     setSaving(true);
-    setSheetStatus('');
+    setStatus([]);
     const { error } = await supabase.from('vehicles').update(toVehiclePayload(form, new Date())).eq('id', params.id);
     if (error) {
-      alert(`❌ Failed to update vehicle: ${error.message}`);
+      setStatus([{ tone: 'fail', text: `Not saved: ${error.message}` }]);
       setSaving(false);
       return;
     }
     await clearCacheByKey('vehicles');
     const sheet = await writeToIntakeSheet([String(params.id)]);
-    setSheetStatus(sheet.lines.map((l) => l.text).join('\n'));
+    setStatus(sheet.lines);
     setSaving(false);
   };
 
@@ -117,9 +119,12 @@ export default function EditVehiclePage() {
     if (!files) return;
 
     setUploading(true);
+    setStatus([]);
+    let failed = 0;
     for (let i = 0; i < files.length; i++) {
-      await uploadVehiclePhoto(supabase, String(params.id), files[i], photos.length + i);
+      if (!(await uploadVehiclePhoto(supabase, String(params.id), files[i], photos.length + i))) failed++;
     }
+    if (failed) setStatus([{ tone: 'warn', text: `${failed} of ${files.length} photos did not upload. The car is saved; try adding them again.` }]);
     await loadVehicle();
     setUploading(false);
   };
@@ -363,9 +368,7 @@ export default function EditVehiclePage() {
 
         {/* What the intake sheet did on the last save. Never silent: a sheet
             write that reports nothing looks exactly like one that worked. */}
-        {sheetStatus && (
-          <div className="rounded border border-gray-200 p-3 text-sm whitespace-pre-line">{sheetStatus}</div>
-        )}
+        <Notices lines={status} className="rounded border border-gray-200 p-3" />
 
         {/* Intake-sheet link. The fallback for a car that entered outside this
             flow — anything added here writes its own row. */}

@@ -10,6 +10,7 @@ import { clearCacheByKey } from '../../actions';
 import { writeToIntakeSheet } from '../vehicle-io';
 import { useVinLookup } from '../useVinLookup';
 import AcquisitionStep from '@/components/admin/AcquisitionStep';
+import type { Notice } from '@/components/admin/Notices';
 
 /* Buy. Adding a car starts with the purchase, because that is when the car
    actually enters the business. The listing is a later, separate decision —
@@ -24,7 +25,7 @@ export default function BuyVehiclePage() {
   const [saving, setSaving] = useState(false);
   /** Set once the new vehicle exists, so a retry updates instead of inserting. */
   const [newVehicleId, setNewVehicleId] = useState<string | null>(null);
-  const [sheetStatus, setSheetStatus] = useState('');
+  const [status, setStatus] = useState<Notice[]>([]);
 
   const { vinLoading, vinError, vinSuccess, lookup } = useVinLookup(form, setForm, { askBeforeReplacing: false });
 
@@ -46,7 +47,7 @@ export default function BuyVehiclePage() {
       listing_status: DEFAULT_LISTING_STATUS,
       inspection_status: 'pass'
     }));
-    if (error) setSheetStatus(`Could not get a stock number: ${error.message}. Type one in.`);
+    if (error) setStatus([{ tone: 'fail', text: `Could not get a stock number: ${error.message}. Type one in.` }]);
   };
 
   useEffect(() => {
@@ -68,7 +69,7 @@ export default function BuyVehiclePage() {
    */
   const handleSave = async (after: 'edit' | 'list') => {
     setSaving(true);
-    setSheetStatus('');
+    setStatus([]);
     const payload = toVehiclePayload(form, new Date());
 
     // A failed sheet write leaves the operator on this screen to try again,
@@ -80,7 +81,7 @@ export default function BuyVehiclePage() {
     if (!vehicleId) {
       const { data, error } = await supabase.from('vehicles').insert(payload).select().single();
       if (error) {
-        alert(`❌ Failed to save vehicle: ${error.message}`);
+        setStatus([{ tone: 'fail', text: `Not saved: ${error.message}` }]);
         setSaving(false);
         return;
       }
@@ -93,7 +94,7 @@ export default function BuyVehiclePage() {
     } else {
       const { error } = await supabase.from('vehicles').update(payload).eq('id', vehicleId);
       if (error) {
-        alert(`❌ Failed to save vehicle: ${error.message}`);
+        setStatus([{ tone: 'fail', text: `Not saved: ${error.message}` }]);
         setSaving(false);
         return;
       }
@@ -101,7 +102,7 @@ export default function BuyVehiclePage() {
 
     await clearCacheByKey('vehicles');
     const sheet = await writeToIntakeSheet([vehicleId]);
-    setSheetStatus(sheet.lines.map((l) => l.text).join('\n'));
+    setStatus(sheet.lines);
     if (!sheet.ok) {
       // Stay put and show why. Navigating away would hide the one message
       // saying Ty's sheet does not have this car on it.
@@ -131,7 +132,7 @@ export default function BuyVehiclePage() {
         vinError={vinError}
         vinSuccess={vinSuccess}
         saving={saving}
-        status={sheetStatus}
+        status={status}
         onContinue={() => handleSave('edit')}
         onFinishLater={() => handleSave('list')}
       />
