@@ -53,14 +53,21 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
+/* clip, not hidden: hidden on both html and body makes body its own scroll box, which
+   unpins every sticky element and stalls iPhone swipes. */
 body {
   font-family: var(--font-sans);
   color: var(--color-text-primary);
   background-color: var(--color-surface);
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* Pre-Safari-16 has no clip: keep the old behaviour there. */
+@supports not (overflow-x: clip) {
+  html, body { overflow-x: hidden; }
 }
 
 ::selection {

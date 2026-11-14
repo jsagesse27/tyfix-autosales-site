@@ -113,7 +113,9 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   around the client `AdminShell.tsx` (session lock, timeout, cache clear, sign-out, leads badge).
   Nav lives in `admin/nav.ts`; `activeItem()` picks the longest matching href. **The window
   scrolls, never `<main>`** (`overflow-x-clip`, not `overflow-y-auto`): a second scroller made
-  iPhone swipes stall unless they started in the right spot (fixed 2026-11-13). `admin/loading.tsx`
+  iPhone swipes stall unless they started in the right spot (fixed 2026-11-13). Same reason
+  `html` and `body` use `overflow-x: clip` in `globals.css`, never `hidden`: `hidden` on both
+  makes `body` the scroll box, which also unpins every `sticky` element, site-wide. `admin/loading.tsx`
   shows a skeleton the instant a tab is tapped, because Home's sheet read takes seconds. Phones get
   `BottomBar.tsx` (Home, Leads, Buy, Cars, More sheet). **Lot Line** styles apply only inside the
   `.lot` root (`globals.css`), so the public site is untouched and admin pages not rebuilt pick
