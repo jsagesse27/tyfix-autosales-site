@@ -154,7 +154,8 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   whose every device failed, or whose subscription read or VAPID setup failed, is released. More
   than 3 new leads (or escalations) in one run become one summary alert. Those decisions and the
   lock-screen text live in the pure `src/lib/sweep-rules.ts` (`check:sweep`), which Phase 3's
-  Watchtower reuses. Payloads carry a first name and the car only; logs carry counts only. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
+  Watchtower reuses. Payloads carry a first name and the car only; logs carry counts only. A failed
+  database read answers 500 (never `ok` with zero counts), so an outage shows in `cron.job_run_details`. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
 - **Order of the manual steps:** apply migrations `20261112_01`–`_03` before the deploy that ships
   this; set the env vars below in Vercel; deploy; create the two Vault secrets
   (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; then apply `20261112_04`.

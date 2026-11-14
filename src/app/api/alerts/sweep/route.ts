@@ -81,12 +81,14 @@ export async function POST(req: Request) {
     await db.from('leads').update({ alerted_at: now.toISOString() }).is('alerted_at', null).eq('lead_type', 'subscriber');
 
     // 1. New leads.
-    const { data: fresh } = await db
+    const { data: fresh, error: freshErr } = await db
       .from('leads')
       .select('id, name, lead_type, vehicle_of_interest, vehicle:vehicles(year, make, model)')
       .is('alerted_at', null)
       .order('created_at', { ascending: true })
       .limit(BATCH);
+    // A failed read is an outage, not "nothing to send": the catch answers 500 so cron history shows it.
+    if (freshErr) throw freshErr;
     counts.newLeads = await claimAndSend(
       db, 'leads', 'alerted_at', fresh ?? [],
       (l) => ({
@@ -100,7 +102,7 @@ export async function POST(req: Request) {
     );
 
     // 2. Still unopened 15 minutes after the first alert.
-    const { data: waiting } = await db
+    const { data: waiting, error: waitingErr } = await db
       .from('leads')
       .select('id, name')
       .eq('status', 'new')
@@ -110,6 +112,7 @@ export async function POST(req: Request) {
       .or('lead_type.is.null,lead_type.neq.subscriber')
       .order('alerted_at', { ascending: true })
       .limit(BATCH);
+    if (waitingErr) throw waitingErr;
     counts.escalations = await claimAndSend(
       db, 'leads', 'escalated_at', waiting ?? [],
       (l) => ({
@@ -124,13 +127,14 @@ export async function POST(req: Request) {
 
     // 3. One hour before each live appointment (New York wall time).
     const today = nyDateKey(now);
-    const { data: appts } = await db
+    const { data: appts, error: apptsErr } = await db
       .from('appointments')
       .select('id, name, preferred_date, preferred_time')
       .in('status', ['pending', 'confirmed'])
       .is('reminded_at', null)
       .in('preferred_date', [today, addDaysKey(today, 1)])
       .limit(100);
+    if (apptsErr) throw apptsErr;
     for (const a of appts ?? []) {
       let start: Date;
       try {
@@ -150,7 +154,8 @@ export async function POST(req: Request) {
       counts.reminders += await claimAndSend(db, 'appointments', 'reminded_at', [a], remind, () => remind(a), counts);
     }
   } catch (e) {
-    console.error('Alert sweep failed:', e instanceof Error ? e.message : 'unknown error');
+    // Supabase errors are plain objects with a message, not Error instances.
+    console.error('Alert sweep failed:', (e as { message?: string })?.message ?? 'unknown error');
     return NextResponse.json({ ok: false, ...counts }, { status: 500 });
   }
 

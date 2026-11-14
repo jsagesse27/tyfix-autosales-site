@@ -11,6 +11,8 @@ import { hashPin } from '@/lib/encryption';
  * pages get the fresh data immediately.
  */
 export async function clearCacheByKey(tag: string) {
+  // Server actions are public endpoints: without this anyone could purge the site's cache in a loop.
+  if (!(await requireAdmin())) return;
   revalidateTag(tag, 'max');
 }
 
@@ -19,6 +21,7 @@ export async function clearCacheByKey(tag: string) {
  * Clears the full route cache and all specific tags.
  */
 export async function clearAllCaches() {
+  if (!(await requireAdmin())) return;
   const tags = [
     'vehicles',
     'settings',
