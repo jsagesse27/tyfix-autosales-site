@@ -20,4 +20,4 @@ SELECT cron.schedule(
 );
 
 -- Verify
-SELECT jobname, schedule, active FROM cron.job WHERE jobname IN ('tyfix-alert-sweep', 'tyfix-watch-prune');
+SELECT jobname, schedule, active FROM cron.job WHERE jobname = 'tyfix-watch-prune';

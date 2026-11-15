@@ -1,4 +1,4 @@
-// Server-only: one Watchtower pass, run by the minute sweep after its own
+// Server-only: one Watchtower pass, run by each sweep call (5-minute timer or lead ping) after its own
 // steps. Two stages, so quiet hours and retries need nothing extra:
 //   1. claim: every event true now is inserted into watch_events, ON CONFLICT
 //      DO NOTHING, with sent_at null. A subject already claimed is skipped.
@@ -143,14 +143,14 @@ async function sendPending(db: Db, now: Date, counts: WatchCounts) {
 }
 
 async function briefs(db: Db, d: Awaited<ReturnType<typeof load>>, now: Date, counts: WatchCounts) {
-  if (!d.cars || isQuietHour(now)) return; // no sheet, no brief: the next minute tries again
+  if (!d.cars || isQuietHour(now)) return; // no sheet, no brief: the next sweep tries again
 
   const make = async (kind: 'weekly' | 'monthly', period: string, build: () => Promise<{ facts: unknown; text: string; jason: string; title: string }>) => {
     if (!(await claim(db, [{ key: `brief:${kind}:${period}`, rule: 'brief', payload: null, sent_at: now.toISOString() }])).length) return;
     const b = await build();
     const { error } = await db.from('briefs').upsert({ kind, period, facts: b.facts, text: b.text }, { onConflict: 'kind,period' });
     if (error) {
-      // Not saved: release the claim so the next minute builds it again.
+      // Not saved: release the claim so the next sweep builds it again.
       await db.from('watch_events').delete().eq('key', `brief:${kind}:${period}`);
       throw error;
     }

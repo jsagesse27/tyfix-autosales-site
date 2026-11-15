@@ -1,5 +1,5 @@
-// The once-a-minute alert sweep, called by Supabase pg_cron (migration
-// 20261112_04). Reads the tables rather than hooking the seven places a
+// The alert sweep, called by the leads insert trigger (migration 20261115_01)
+// and by cron-job.org every 5 minutes. Reads the tables rather than hooking the seven places a
 // lead is created, so every lead source is caught, the browser one too.
 // Each send first claims its row, so a doubled or overlapping run can
 // never double-send. Logs and returns counts only, never names or phones.
