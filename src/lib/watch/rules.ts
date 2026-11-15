@@ -364,6 +364,13 @@ export function weeklyTemplate(f: WeeklyFacts, forJason = false): string {
   return lines.filter(Boolean).join('\n');
 }
 
+/** The line a brief opens with when Ty's sheet was down and the saved copy was used; empty otherwise. */
+export function staleNote(readAt: string | null): string {
+  if (!readAt) return '';
+  const day = new Date(readAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+  return `Numbers as of ${day}: Ty's sheet couldn't be read, so this uses the last saved copy. Check Home now for live numbers.\n`;
+}
+
 export function monthlyTemplate(f: MonthlyFacts): string {
   return [
     `${f.month}: ${f.sold} sold, ${$(f.profit)} profit.${f.missingProfit ? ` ${f.missingProfit} sale${f.missingProfit > 1 ? 's have' : ' has'} no figure.` : ''}`,

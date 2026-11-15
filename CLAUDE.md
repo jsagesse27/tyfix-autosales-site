@@ -191,7 +191,11 @@ Plan: `JOVIS/plans/2026-11-08-tyfix-admin-phase-3.md`. Migrations `20261113_02_w
 - **Ledger snapshot.** Every good sheet read (at most one per 5 minutes, the cache) overwrites the
   one-row `ledger_snapshot`. When the sheet throws, `getLedger()` returns the snapshot with
   `source: 'snapshot'`, and Home and Ask say "From the last good copy, <time>". No snapshot
-  either = the old "Sheet unreachable".
+  either = the old "Sheet unreachable". Watchtower treats a snapshot differently (audit
+  2026-11-15): a brief built from it opens with "Numbers as of <date>: … Check Home now for live
+  numbers." (`staleNote()` in `watch/rules.ts`, added after the model's rewording so it can't be
+  dropped), and car alerts (aging, floor, no price) skip until the live sheet is back, since a saved
+  copy would alert on cars sold since.
 - **Ask** (`/admin/ask`, Home's question box, `POST /api/ask`). The model never writes SQL: it
   fills in a lookup (`src/lib/ask/engine.ts`, zod `lookupSchema`: filter, group by up to two
   fields, count/sum/avg/median/min/max, sort, limit at most 50) and `runLookup()` runs it in

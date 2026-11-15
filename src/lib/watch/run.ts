@@ -68,6 +68,8 @@ async function load(db: Db, now: Date) {
   return {
     today,
     cars: ledger ? ledger.cars.map(toFacts) : null,
+    /** When the sheet was down: the saved copy's read time. Briefs say so; car alerts wait for the live sheet. */
+    staleAt: ledger?.source === 'snapshot' ? ledger.readAt : null,
     vehicles: (vehicles.data ?? []) as WatchVehicle[],
     leads: (leads.data ?? []).map((l) => ({ ...l, touched: (l.activity ?? []).length > 0, first_contact_at: firstContact(l.activity) })),
     appts: appts.data ?? [],
@@ -77,13 +79,15 @@ async function load(db: Db, now: Date) {
 
 function events(d: Awaited<ReturnType<typeof load>>, now: Date): WatchEvent[] {
   const price = new Map(d.vehicles.filter((v) => v.stock_number).map((v) => [v.stock_number!.toUpperCase(), v.price]));
+  // A saved copy would alert on cars sold since it was taken.
+  const live = d.staleAt ? null : d.cars;
   const all = [
-    ...(d.cars ? agingEvents(d.cars, d.today) : []),
+    ...(live ? agingEvents(live, d.today) : []),
     ...leadEvents(d.leads, now),
     ...noShowEvents(d.appts, now),
-    ...noPriceEvents(d.cars, d.vehicles, d.today),
+    ...noPriceEvents(live, d.vehicles, d.today),
     ...unlistedEvents(d.vehicles, d.today, needsListing),
-    ...(d.cars ? floorEvents(d.cars, (s) => price.get(s) ?? null, d.settings.profit_floor, d.today) : []),
+    ...(live ? floorEvents(live, (s) => price.get(s) ?? null, d.settings.profit_floor, d.today) : []),
   ];
   // One per key: a stock number typed on two sheet rows must not put one key in the insert twice.
   return [...new Map(all.map((e) => [e.key, e])).values()];
@@ -143,7 +147,7 @@ async function sendPending(db: Db, now: Date, counts: WatchCounts) {
 }
 
 async function briefs(db: Db, d: Awaited<ReturnType<typeof load>>, now: Date, counts: WatchCounts) {
-  if (!d.cars || isQuietHour(now)) return; // no sheet, no brief: the next sweep tries again
+  if (!d.cars || isQuietHour(now)) return; // no sheet and no saved copy, no brief: the next sweep tries again
 
   const make = async (kind: 'weekly' | 'monthly', period: string, build: () => Promise<{ facts: unknown; text: string; jason: string; title: string }>) => {
     if (!(await claim(db, [{ key: `brief:${kind}:${period}`, rule: 'brief', payload: null, sent_at: now.toISOString() }])).length) return;
@@ -161,11 +165,11 @@ async function briefs(db: Db, d: Awaited<ReturnType<typeof load>>, now: Date, co
 
   if (weeklyDue(now)) {
     const facts = weeklyFacts(d.cars, d.leads, d.settings, now);
-    await make('weekly', facts.week, async () => ({ facts, ...(await weeklyBrief(facts)), title: 'Your Monday brief is ready' }));
+    await make('weekly', facts.week, async () => ({ facts: { ...facts, asOf: d.staleAt }, ...(await weeklyBrief(facts, d.staleAt)), title: 'Your Monday brief is ready' }));
   }
   if (monthlyDue(now)) {
     const facts = monthlyFacts(d.cars, d.settings, now);
-    await make('monthly', facts.month, async () => ({ facts, ...monthlyBrief(facts), title: `${facts.month} in review` }));
+    await make('monthly', facts.month, async () => ({ facts: { ...facts, asOf: d.staleAt }, ...monthlyBrief(facts, d.staleAt), title: `${facts.month} in review` }));
   }
 }
 

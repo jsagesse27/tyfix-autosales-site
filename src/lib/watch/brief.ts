@@ -2,7 +2,7 @@
 // every number and write a plain template; the model may only reword it.
 import { generateText } from 'ai';
 import { getModel, markRateLimited, markSuccess } from '@/lib/ai/llm-router';
-import { weeklyTemplate, monthlyTemplate, keepsNumbers, type WeeklyFacts, type MonthlyFacts } from './rules';
+import { weeklyTemplate, monthlyTemplate, keepsNumbers, staleNote, type WeeklyFacts, type MonthlyFacts } from './rules';
 
 /**
  * The model's rewording, or the template when the model fails, times out, or
@@ -31,13 +31,15 @@ async function reword(template: string): Promise<{ text: string; by: 'model' | '
   return { text: template, by: 'template' };
 }
 
-export async function weeklyBrief(f: WeeklyFacts) {
+/** `staleAt`: the saved copy's read time when the sheet was down. The note goes on after rewording, so the model can't drop it. */
+export async function weeklyBrief(f: WeeklyFacts, staleAt: string | null = null) {
+  const note = staleNote(staleAt);
   const { text, by } = await reword(weeklyTemplate(f));
-  return { text, by, jason: weeklyTemplate(f, true) };
+  return { text: note + text, by, jason: note + weeklyTemplate(f, true) };
 }
 
 /** The monthly read is two or three lines already; it ships as the template. */
-export function monthlyBrief(f: MonthlyFacts) {
-  const text = monthlyTemplate(f);
+export function monthlyBrief(f: MonthlyFacts, staleAt: string | null = null) {
+  const text = staleNote(staleAt) + monthlyTemplate(f);
   return { text, by: 'template' as const, jason: text };
 }

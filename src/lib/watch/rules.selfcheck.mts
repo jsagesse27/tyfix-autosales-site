@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   agingEvents, leadEvents, noShowEvents, noPriceEvents, unlistedEvents, floorEvents,
   isQuietHour, weeklyDue, monthlyDue, isoWeek, seasonNote, weeklyFacts, monthlyFacts,
-  weeklyTemplate, monthlyTemplate, keepsNumbers, type WatchLead, type WatchVehicle,
+  weeklyTemplate, monthlyTemplate, keepsNumbers, staleNote, type WatchLead, type WatchVehicle,
 } from './rules.ts';
 import { needsListing } from '../listing.ts';
 import type { CarFacts } from '../ledger-rules.ts';
@@ -183,5 +183,9 @@ assert.ok(keepsNumbers(tpl, 'You sold 3 cars last week for $1200.'), 'same numbe
 assert.ok(keepsNumbers(tpl, 'From November 2 to November 8 you sold 3 cars for $1,200.'), 'a date written in words is not a new number');
 assert.ok(!keepsNumbers(tpl, 'You sold 3 cars for $9,999.'), 'an invented figure fails');
 assert.ok(!keepsNumbers(tpl, '3 sold for $1,200, about 12% up.'), 'an invented percentage fails');
+
+// A brief built from the saved copy says so, dated in New York, and points at live numbers.
+assert.equal(staleNote(null), '', 'live sheet: no note');
+assert.match(staleNote('2026-11-14T03:30:00Z'), /^Numbers as of Nov 13: .*Check Home now for live numbers\.\n$/, 'late-evening read dates by New York, not UTC');
 
 console.log('watch rules: all checks passed');

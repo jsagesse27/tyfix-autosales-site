@@ -226,7 +226,7 @@ export function runLookup(input: unknown, data: { cars: AskRecord[]; leads: AskR
 
   const limit = Math.min(spec.limit ?? HARD_LIMIT, HARD_LIMIT);
   const dir = spec.sort?.dir === 'asc' ? 1 : -1;
-  const cmp = (a: Value, b: Value) => (a === null ? 1 : b === null ? -1 : (a < b ? -1 : a > b ? 1 : 0) * dir);
+  const cmp = (a: Value, b: Value) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : (a < b ? -1 : a > b ? 1 : 0) * dir);
 
   // No measure and no grouping: list the matching records.
   if (!spec.measure && !spec.groupBy?.length) {
