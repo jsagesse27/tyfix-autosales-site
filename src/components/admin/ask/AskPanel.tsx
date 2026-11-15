@@ -64,7 +64,10 @@ export default function AskPanel({ initialQuestion }: { initialQuestion?: string
     }
   }, [initialQuestion, sendMessage]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), [messages.length, status]);
+  // Braces on purpose: Chrome's scrollIntoView now returns a Promise, and React calls an effect's return value as its cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [messages.length, status]);
 
   return (
     <div className="mx-auto max-w-[820px] space-y-4">
