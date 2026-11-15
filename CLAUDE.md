@@ -205,7 +205,7 @@ Plan: `JOVIS/plans/2026-11-08-tyfix-admin-phase-3.md`. Migrations `20261113_02_w
   first call or text, lost reason (capped at 80 characters). Never names, phones, emails,
   `message`, `notes`, `extra_data`, `vehicle_of_interest` or `lead_activity.body`. Every answer
   shows the tool's rows as a table, and a chart for 3 to 24 groups. Admins only, 30 questions per
-  10 minutes per admin, Gemini first (`getModel({ prefer: 'gemini' })`). Conversations are not
+  10 minutes per admin, Groq first like the chat bot (`getModel()`; Gemini-first stopped answering after three questions on 2026-11-15, most likely its free per-minute cap). Conversations are not
   stored.
 - **Watchtower** (`src/lib/watch/`), run at the end of the sweep in its own try/catch, **only when the body is `{"watch":true}`** (cron-job.org sends it; the lead trigger sends `{}`), so a burst of public leads never drives a full pass.
   Pure rules in `rules.ts` (`check:watch`); `run.ts` claims each event's key in `watch_events`

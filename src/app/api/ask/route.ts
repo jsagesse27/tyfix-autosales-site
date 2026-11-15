@@ -37,7 +37,7 @@ export async function POST(req: Request) {
 
   // Same failover as /api/chat: a provider that throws on start is cooled down and the next is tried.
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { model, providerName } = getModel({ prefer: 'gemini' });
+    const { model, providerName } = getModel();
     try {
       const result = streamText({
         model,

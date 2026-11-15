@@ -9,7 +9,7 @@ import { weeklyTemplate, monthlyTemplate, keepsNumbers, staleNote, type WeeklyFa
  * states any number the template doesn't contain.
  */
 async function reword(template: string): Promise<{ text: string; by: 'model' | 'template' }> {
-  const { model, providerName } = getModel({ prefer: 'gemini' });
+  const { model, providerName } = getModel();
   try {
     const { text } = await generateText({
       model,

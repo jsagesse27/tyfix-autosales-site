@@ -44,18 +44,20 @@ interface ModelChoice {
 
 const MODELS: Record<string, () => LanguageModel> = {
   groq: () => groq('llama-3.3-70b-versatile'), // fastest TTFT, sub-200ms
-  gemini: () => google('gemini-3.6-flash'), // most generous RPD, stronger at tool calls
+  gemini: () => google('gemini-3.6-flash'), // fallback; its free tier caps requests per minute lowest
   cerebras: () => cerebras('llama-3.3-70b'), // overflow, 1M tokens/day
 };
 
 /**
  * Returns the best available LLM model based on current rate-limit state.
- * Falls through: Groq → Gemini → Cerebras. `prefer` moves one provider to the
- * front (Ask prefers Gemini); with no argument the order is unchanged.
+ * Falls through: Groq → Gemini → Cerebras. Groq first because its free tier is
+ * the most generous on requests (checked 2026-11-15: about 30 a minute vs Gemini
+ * Flash's 10–15). Ask and the brief used to prefer Gemini, and Ask stopped after
+ * three questions, most likely on that cap (no log read).
  */
-export function getModel(opts: { prefer?: 'gemini' | 'groq' } = {}): ModelChoice {
+export function getModel(): ModelChoice {
   const now = Date.now();
-  const order = ['groq', 'gemini', 'cerebras'].sort((a, b) => Number(b === opts.prefer) - Number(a === opts.prefer));
+  const order = ['groq', 'gemini', 'cerebras'];
 
   const free = order.find((name) => now > providerStates[name].rateLimitedUntil);
   // All rate-limited: use the one that expires soonest.
