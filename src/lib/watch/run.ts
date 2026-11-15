@@ -1,4 +1,4 @@
-// Server-only: one Watchtower pass, run by each sweep call (5-minute timer or lead ping) after its own
+// Server-only: one Watchtower pass, run by the 5-minute timer sweep (body {"watch":true}) after its own
 // steps. Two stages, so quiet hours and retries need nothing extra:
 //   1. claim: every event true now is inserted into watch_events, ON CONFLICT
 //      DO NOTHING, with sent_at null. A subject already claimed is skipped.

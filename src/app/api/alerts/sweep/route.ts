@@ -163,6 +163,8 @@ export async function POST(req: Request) {
   }
 
   // 4. Phase 3 Watchtower: aging cars, stale leads, briefs. Its own try, so it never blocks the lead pushes above.
+  // Only on the 5-minute timer (cron-job.org sends {"watch":true}), never on a lead ping: public forms must not drive a full pass.
+  if (!(await req.json().then((b) => b?.watch === true, () => false))) return NextResponse.json({ ok: true, ...counts });
   let watch: WatchCounts | { error: true };
   try {
     watch = await runWatchtower(now);
