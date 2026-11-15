@@ -154,19 +154,26 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   (`web-push` pinned 3.6.7; deletes 404/410 subscriptions; refuses endpoints outside the known
   push services), `AlertsToggle.tsx` on Settings and as a dismissible prompt on Home. iPhone push
   needs the admin added to the Home Screen first (iOS 16.4+).
-- **The sweep.** `POST /api/alerts/sweep`, called every minute by Supabase `pg_cron` + `pg_net`
-  with `x-sweep-secret` read from Vault. New leads, one "waiting 15 min" push for leads still new
+- **The sweep.** `POST /api/alerts/sweep` with an `x-sweep-secret` header, called two ways
+  (2026-11-15, migration `20261115_01`): by the `leads_ping_alert_sweep` trigger through `pg_net`
+  the moment a non-subscriber lead is inserted (secret read from Vault; a failed ping only warns,
+  never blocks the insert), and by **cron-job.org every 5 minutes** (Suave's account; job fails
+  email him). **No pg_cron job calls it any more:** the every-minute job's own run-history writes
+  starved the database on 2026-11-14 (2–5 s per insert into `cron.job_run_details`), so keep the
+  clock outside Postgres. New leads, one "waiting 15 min" push for leads still new
   and unopened, and a reminder in the hour before each live appointment. Every send claims its
   row first (`alerted_at`, `escalated_at`, `reminded_at`), so runs can't double-send; a claim
   whose every device failed, or whose subscription read or VAPID setup failed, is released. More
   than 3 new leads (or escalations) in one run become one summary alert. Those decisions and the
   lock-screen text live in the pure `src/lib/sweep-rules.ts` (`check:sweep`), which Phase 3's
   Watchtower reuses. Payloads carry a first name and the car only; logs carry counts only. A failed
-  database read answers 500 (never `ok` with zero counts), which lands in `net._http_response` (kept 6 hours). Not in `cron.job_run_details`: the job
-  only queues the request through `pg_net`, so it says `succeeded` whatever the sweep answers. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
+  database read answers 500 (never `ok` with zero counts), which cron-job.org records as a failed
+  run, and trigger pings land in `net._http_response` (kept 6 hours). The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
 - **Order of the manual steps:** apply migrations `20261112_01`–`_03` before the deploy that ships
   this; set the env vars below in Vercel; deploy; create the two Vault secrets
-  (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; then apply `20261112_04`.
+  (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; set up the cron-job.org job; then
+  apply `20261115_01`. (`20261112_04` scheduled the old minute job and is superseded by `_01`
+  apart from its daily `job-run-details-cleanup`.)
 
 ## Environment variables
 
