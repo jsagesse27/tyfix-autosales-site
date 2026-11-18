@@ -168,7 +168,7 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   lock-screen text live in the pure `src/lib/sweep-rules.ts` (`check:sweep`), which Phase 3's
   Watchtower reuses. Payloads carry a first name and the car only; logs carry counts only. A failed
   database read answers 500 (never `ok` with zero counts), which cron-job.org records as a failed
-  run, and trigger pings land in `net._http_response` (kept 6 hours). The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
+  run, and trigger pings land in `net._http_response` (kept 6 hours). Its database calls stop after 5 s and each push after 8 s (`DB_TIMEOUT_MS`, `PUSH_TIMEOUT_MS` in `sweep-rules.ts`, through `createAdminClient({ timeoutMs })`), so a stalled connection becomes a 500 or a released claim instead of a run that hangs until cron-job.org reports a timeout (2026-11-17). Other admin clients set no limit on purpose: uploads may run long. The proxy matcher (`/admin/:path*`, `/login`) must keep leaving `/api/alerts/*` alone.
 - **Order of the manual steps:** apply migrations `20261112_01`–`_03` before the deploy that ships
   this; set the env vars below in Vercel; deploy; create the two Vault secrets
   (`alert_sweep_url`, `alert_sweep_secret`) in the SQL editor; set up the cron-job.org job; then
