@@ -1,6 +1,6 @@
 // src/lib/sweep-rules.selfcheck.mts — `npm run check:sweep`
 import assert from 'node:assert/strict';
-import { firstName, carOf, pushPlan, shouldRelease, BURST, type PushPayload } from './sweep-rules.ts';
+import { firstName, carOf, pushPlan, shouldRelease, timedFetch, BURST, type PushPayload } from './sweep-rules.ts';
 
 assert.equal(firstName('Marcus Lee Brown'), 'Marcus');
 assert.equal(firstName('  '), 'Someone');
@@ -29,5 +29,24 @@ assert.equal(shouldRelease({ subscriptions: 0, sent: 0, failed: 0, error: true }
 assert.equal(shouldRelease({ subscriptions: 2, sent: 0, failed: 2 }), true, 'every phone failed: retry');
 assert.equal(shouldRelease({ subscriptions: 2, sent: 1, failed: 1 }), false, 'one phone got it');
 assert.equal(shouldRelease({ subscriptions: 0, sent: 0, failed: 0 }), false, 'no phones: keep the claim, no flood later');
+
+// AbortSignal.timeout's timer doesn't hold the process open, so bare node would exit before it fires
+// (a server always has other work). This one does, and fails the check if the limit never fires.
+const deadline = setTimeout(() => { console.error('timedFetch: a stalled call never ended'); process.exit(1); }, 3_000);
+// A fake fetch that only ends when its signal aborts, like a stalled socket.
+const stalled: typeof fetch = (_u, init) =>
+  new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+const t0 = Date.now();
+await assert.rejects(timedFetch(50, stalled)('https://x'), { name: 'TimeoutError' }, 'a stall becomes an error');
+assert.ok(Date.now() - t0 < 1_000, 'and fails near its limit, not later');
+
+const fast: typeof fetch = async () => new Response('ok');
+assert.equal(await (await timedFetch(50, fast)('https://x')).text(), 'ok', 'a fast call passes through');
+
+const own = new AbortController();
+const p = timedFetch(5_000, stalled)('https://x', { signal: own.signal });
+own.abort(new Error('caller'));
+await assert.rejects(p, /caller/, "the caller's own abort still wins");
+clearTimeout(deadline);
 
 console.log('sweep-rules: all checks passed');

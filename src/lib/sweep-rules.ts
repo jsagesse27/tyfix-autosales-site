@@ -1,6 +1,6 @@
 // What the alert sweep decides, kept pure so `npm run check:sweep` can test
 // it under bare node: the lock-screen text, when several alerts become one,
-// and when a claim is released for the next minute to retry. Phase 3's
+// and when a claim is released for the next run to retry. Phase 3's
 // Watchtower sends through the same pushPlan() and shouldRelease().
 
 export type PushPayload = { title: string; body: string; url: string; tag: string };
@@ -31,8 +31,18 @@ export function pushPlan<T>(
 }
 
 /**
- * Release the claim so the next minute retries when the subscription read
+ * Release the claim so the next run retries when the subscription read
  * failed, or phones exist and none got it. With no phones at all the claim is
  * kept, so turning alerts on later does not flood old leads.
  */
 export const shouldRelease = (r: SendResult) => Boolean(r.error) || (r.subscriptions > 0 && r.sent === 0);
+
+/** A stalled connection throws no error, it just waits; these turn a stall into one (2026-11-17 timeout). */
+export const DB_TIMEOUT_MS = 5_000;
+export const PUSH_TIMEOUT_MS = 8_000;
+
+/** fetch with a time limit, keeping any abort signal the caller passed. */
+export const timedFetch =
+  (ms: number, base: typeof fetch = fetch): typeof fetch =>
+  (input, init) =>
+    base(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms) });
