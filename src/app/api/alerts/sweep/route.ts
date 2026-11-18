@@ -7,7 +7,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendToAdmins } from '@/lib/push';
-import { firstName, carOf, pushPlan, shouldRelease, type PushPayload } from '@/lib/sweep-rules';
+import { firstName, carOf, pushPlan, shouldRelease, DB_TIMEOUT_MS, type PushPayload } from '@/lib/sweep-rules';
 import { nyDateKey, addDaysKey, nyLocalToUtc } from '@/lib/ny-time';
 import { runWatchtower, type WatchCounts } from '@/lib/watch/run';
 
@@ -75,7 +75,7 @@ export async function POST(req: Request) {
     return new NextResponse(null, { status: 401 });
   }
 
-  const db = createAdminClient();
+  const db = createAdminClient({ timeoutMs: DB_TIMEOUT_MS });
   const now = new Date();
   const counts: Counts = { newLeads: 0, escalations: 0, reminders: 0, sent: 0, released: 0 };
 
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       .is('alerted_at', null)
       .order('created_at', { ascending: true })
       .limit(BATCH);
-    // A failed read is an outage, not "nothing to send": the catch answers 500 (seen in net._http_response, not in cron history, which only records the queued request).
+    // A failed read is an outage, not "nothing to send": the catch answers 500 (seen in net._http_response for trigger pings and in cron-job.org's history for the timer).
     if (freshErr) throw freshErr;
     counts.newLeads = await claimAndSend(
       db, 'leads', 'alerted_at', fresh ?? [],

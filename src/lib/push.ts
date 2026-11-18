@@ -2,7 +2,7 @@
 // and a car at most, because lock screens are public (Phase 2 decision 7).
 import webpush from 'web-push';
 import { createAdminClient } from './supabase/admin';
-import type { PushPayload, SendResult } from './sweep-rules';
+import { DB_TIMEOUT_MS, PUSH_TIMEOUT_MS, type PushPayload, type SendResult } from './sweep-rules';
 
 export type { PushPayload };
 
@@ -35,7 +35,7 @@ export async function sendToAdmins(
     // A malformed VAPID key or subject (e.g. no "mailto:") throws here; report it so the sweep releases its claims.
     return { subscriptions: 0, sent: 0, failed: 0, error: true };
   }
-  const supabase = createAdminClient();
+  const supabase = createAdminClient({ timeoutMs: DB_TIMEOUT_MS });
   let q = supabase.from('push_subscriptions').select('id, endpoint, p256dh, auth');
   if (opts.userId) q = q.eq('user_id', opts.userId);
   const { data: subs, error } = await q;
@@ -48,6 +48,7 @@ export async function sendToAdmins(
     subs.map((s) =>
       webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, {
         TTL: 3600,
+        timeout: PUSH_TIMEOUT_MS,
         urgency: 'high',
         topic: payload.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined,
       }),
