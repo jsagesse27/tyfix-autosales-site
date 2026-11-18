@@ -9,7 +9,7 @@
 // Logs counts only, never names.
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendToAdmins } from '@/lib/push';
-import { pushPlan, shouldRelease, type PushPayload } from '@/lib/sweep-rules';
+import { pushPlan, shouldRelease, DB_TIMEOUT_MS, type PushPayload } from '@/lib/sweep-rules';
 import { getLedger } from '@/lib/ledger';
 import { toFacts } from '@/lib/ledger-rules';
 import { needsListing } from '@/lib/listing';
@@ -179,7 +179,7 @@ async function briefs(db: Db, d: Awaited<ReturnType<typeof load>>, now: Date, co
  * doesn't push a flood of old aging cars and stale leads.
  */
 export async function runWatchtower(now: Date): Promise<WatchCounts> {
-  const db = createAdminClient();
+  const db = createAdminClient({ timeoutMs: DB_TIMEOUT_MS });
   const counts: WatchCounts = { claimed: 0, sent: 0, held: 0, released: 0, briefs: 0 };
   const { data: first, error } = await db.from('watch_events').select('key').limit(1);
   if (error) throw error;
