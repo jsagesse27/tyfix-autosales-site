@@ -19,16 +19,12 @@ export const changelogs: ChangelogItem[] = [
     id: 'nov-14-2026',
     date: 'November 14, 2026',
     target: 'Executive Leadership',
-    title: 'Ask Your Numbers, and an Admin That Speaks Up',
-    summary: 'You can now type a question about your cars or leads and get the answer with the figures behind it. The admin also tells you when a car is sitting too long, a lead goes a day without a call, or a sale is missing its price, and sends a short brief every Monday morning.',
+    title: 'An Admin That Speaks Up',
+    summary: 'The admin now tells you when a car is sitting too long, a lead goes a day without a call, or a sale is missing its price, and sends a short brief every Monday morning.',
     sections: [
       {
-        title: '1. Ask',
+        title: '1. Cleaner Counting',
         items: [
-          {
-            action: 'Type a question on Home or open Ask in the menu: "most sold car this year", "most profitable month for Honda", "what should we buy next?"',
-            explanation: 'Every answer shows a table of the figures it came from, and a chart when one helps, so you can check it. It only answers from your intake sheet and the leads. If it cannot answer something yet, it says so instead of guessing. "What should we buy next?" is based on what has made you money before, with how many sales each answer rests on. It does not know auction or market prices.'
-          },
           {
             action: 'Makes and sources are cleaned up for counting: "chevy" and "Chevrolet" count as one make, and "Adesa li", "Adesa LI" and "Adesa" count as one source.',
             explanation: 'Your sheet is not changed. The admin reads it the same way the monthly report does, so the numbers agree.'
@@ -56,7 +52,7 @@ export const changelogs: ChangelogItem[] = [
         title: '3. When the Sheet Is Down',
         items: [
           {
-            action: 'If Google Sheets cannot be reached, Home and Ask use the last good copy and say what time it is from.',
+            action: 'If Google Sheets cannot be reached, Home uses the last good copy and say what time it is from.',
             explanation: 'Before, the money tiles went blank. The copy holds no buyer names or phone numbers.'
           }
         ]

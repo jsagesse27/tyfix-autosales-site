@@ -9,7 +9,7 @@ npm run dev      # Next.js dev server (http://localhost:3000)
 npm run build    # Production build
 npm run start    # Serve production build
 npm run lint     # ESLint (eslint-config-next). 80 errors predate Phase 3 (2026-11-14 baseline); add none.
-npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep | check:vehicle-payload | check:batch-rows | check:canon | check:ask | check:watch
+npm run check:consent | check:trade-in | check:bulk-price | check:ny-time | check:lead-rules | check:quo | check:ledger | check:sweep | check:vehicle-payload | check:batch-rows | check:canon | check:watch
 ```
 
 No test suite exists. The `check:*` scripts are pure self-checks run under bare node
@@ -175,7 +175,7 @@ contract `.impeccable/surfaces/src-app-admin-layout-tsx.md`.
   apply `20261115_01`. (`20261112_04` scheduled the old minute job and is superseded by `_01`
   apart from its daily `job-run-details-cleanup`.)
 
-### Admin overhaul, Phase 3 (2026-11-14): Ask, Watchtower, the Jason feed
+### Admin overhaul, Phase 3 (2026-11-14): Watchtower, the Jason feed
 
 Plan: `JOVIS/plans/2026-11-08-tyfix-admin-phase-3.md`. Migrations `20261113_02_watchtower`
 (apply before the deploy) and `20261113_03_watchtower_retention` (after `_02`).
@@ -190,23 +190,16 @@ Plan: `JOVIS/plans/2026-11-08-tyfix-admin-phase-3.md`. Migrations `20261113_02_w
   browser, the model, or the snapshot.
 - **Ledger snapshot.** Every good sheet read (at most one per 5 minutes, the cache) overwrites the
   one-row `ledger_snapshot`. When the sheet throws, `getLedger()` returns the snapshot with
-  `source: 'snapshot'`, and Home and Ask say "From the last good copy, <time>". No snapshot
+  `source: 'snapshot'`, and Home says "From the last good copy, <time>". No snapshot
   either = the old "Sheet unreachable". Watchtower treats a snapshot differently (audit
   2026-11-15): a brief built from it opens with "Numbers as of <date>: … Check Home now for live
   numbers." (`staleNote()` in `watch/rules.ts`, added after the model's rewording so it can't be
   dropped), and car alerts (aging, floor, no price) skip until the live sheet is back, since a saved
   copy would alert on cars sold since.
-- **Ask** (`/admin/ask`, Home's question box, `POST /api/ask`). The model never writes SQL: it
-  fills in a lookup (`src/lib/ask/engine.ts`, zod `lookupSchema`: filter, group by up to two
-  fields, count/sum/avg/median/min/max, sort, limit at most 50) and `runLookup()` runs it in
-  memory (`check:ask`). Fields outside the vocabulary are refused, and the model says it can't
-  answer that yet. Cars default to Ty's. **Leads reach Ask only as named columns**
-  (`toAskLeads`): type, status, month, weekday, the linked vehicle's make and model, hours to
-  first call or text, lost reason (capped at 80 characters). Never names, phones, emails,
-  `message`, `notes`, `extra_data`, `vehicle_of_interest` or `lead_activity.body`. Every answer
-  shows the tool's rows as a table, and a chart for 3 to 24 groups. Admins only, 30 questions per
-  10 minutes per admin, Groq first like the chat bot (`getModel()`; Gemini-first stopped answering after three questions on 2026-11-15, most likely its free per-minute cap). Conversations are not
-  stored.
+- **Ask was pulled before the merge (2026-11-18)** because it timed out after a couple of
+  questions on the preview. The full build (engine, tools, route, page, Home card, `check:ask`)
+  is parked on branch `feat/ask` at `c6bf26c` for a future build. Its privacy rule carries over:
+  leads reach the model only as named columns, never names, phones, emails or free text.
 - **Watchtower** (`src/lib/watch/`), run at the end of the sweep in its own try/catch, **only when the body is `{"watch":true}`** (cron-job.org sends it; the lead trigger sends `{}`), so a burst of public leads never drives a full pass.
   Pure rules in `rules.ts` (`check:watch`); `run.ts` claims each event's key in `watch_events`
   (`ON CONFLICT DO NOTHING`), then sends unsent ones through `pushPlan()`/`shouldRelease()`.

@@ -17,7 +17,6 @@ import AlertsToggle from '@/components/admin/AlertsToggle';
 import { usd } from './money';
 import ProfitTrend from './ProfitTrend';
 import LotLine from './LotLine';
-import AskCard from './AskCard';
 import Widget from './Widgets';
 import { WIDGET_IDS, WIDGET_INFO, type WidgetId } from './widget-ids';
 import { carName, type HomeCar, type HomeLead, type HomeAppointment, type HomeVehicle } from './home-types';
@@ -346,8 +345,6 @@ export default function HomeDashboard({
           )}
         </Tile>
       </div>
-
-      <AskCard />
 
       <AlertsToggle compact />
 
