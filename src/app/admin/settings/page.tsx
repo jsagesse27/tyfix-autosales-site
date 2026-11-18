@@ -7,6 +7,7 @@ import { clearCacheByKey, setAdminPin } from '../actions';
 import type { SiteSettings } from '@/lib/types';
 import SignaturePad from '@/components/admin/SignaturePad';
 import AlertsToggle from '@/components/admin/AlertsToggle';
+import BusinessSettings from '@/components/admin/BusinessSettings';
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
@@ -78,6 +79,9 @@ export default function AdminSettingsPage() {
 
       {/* Push alerts: per device, saved at once (not part of Save All). */}
       <AlertsToggle />
+
+      {/* Monthly bar and profit floor: shared, saved at once (not part of Save All). */}
+      <BusinessSettings />
 
       {/* SECTION 1: BUSINESS PROFILE */}
       <div className="space-y-4">

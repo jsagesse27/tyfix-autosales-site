@@ -42,46 +42,27 @@ interface ModelChoice {
   providerName: string;
 }
 
+const MODELS: Record<string, () => LanguageModel> = {
+  groq: () => groq('llama-3.3-70b-versatile'), // fastest TTFT, sub-200ms
+  gemini: () => google('gemini-3.6-flash'), // fallback; its free tier caps requests per minute lowest
+  cerebras: () => cerebras('llama-3.3-70b'), // overflow, 1M tokens/day
+};
+
 /**
  * Returns the best available LLM model based on current rate-limit state.
- * Falls through: Groq → Gemini → Cerebras
+ * Falls through: Groq → Gemini → Cerebras. Groq first because its free tier is
+ * the most generous on requests (checked 2026-11-15: about 30 a minute vs Gemini
+ * Flash's 10–15). Ask and the brief used to prefer Gemini, and Ask stopped after
+ * three questions, most likely on that cap (no log read).
  */
 export function getModel(): ModelChoice {
   const now = Date.now();
+  const order = ['groq', 'gemini', 'cerebras'];
 
-  // Try Groq first (fastest TTFT, sub-200ms)
-  if (now > providerStates.groq.rateLimitedUntil) {
-    return {
-      model: groq('llama-3.3-70b-versatile'),
-      providerName: 'groq',
-    };
-  }
-
-  // Fallback to Gemini (most generous RPD)
-  if (now > providerStates.gemini.rateLimitedUntil) {
-    return {
-      model: google('gemini-3.6-flash'),
-      providerName: 'gemini',
-    };
-  }
-
-  // Overflow to Cerebras (1M tokens/day)
-  if (now > providerStates.cerebras.rateLimitedUntil) {
-    return {
-      model: cerebras('llama-3.3-70b'),
-      providerName: 'cerebras',
-    };
-  }
-
-  // All rate-limited, use the one that expires soonest
-  const sorted = Object.values(providerStates).sort(
-    (a, b) => a.rateLimitedUntil - b.rateLimitedUntil
-  );
-
-  const soonest = sorted[0].name;
-  if (soonest === 'groq') return { model: groq('llama-3.3-70b-versatile'), providerName: 'groq' };
-  if (soonest === 'gemini') return { model: google('gemini-3.6-flash'), providerName: 'gemini' };
-  return { model: cerebras('llama-3.3-70b'), providerName: 'cerebras' };
+  const free = order.find((name) => now > providerStates[name].rateLimitedUntil);
+  // All rate-limited: use the one that expires soonest.
+  const name = free ?? Object.values(providerStates).sort((a, b) => a.rateLimitedUntil - b.rateLimitedUntil)[0].name;
+  return { model: MODELS[name](), providerName: name };
 }
 
 /**

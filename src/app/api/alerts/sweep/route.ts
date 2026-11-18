@@ -9,8 +9,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { sendToAdmins } from '@/lib/push';
 import { firstName, carOf, pushPlan, shouldRelease, DB_TIMEOUT_MS, type PushPayload } from '@/lib/sweep-rules';
 import { nyDateKey, addDaysKey, nyLocalToUtc } from '@/lib/ny-time';
+import { runWatchtower, type WatchCounts } from '@/lib/watch/run';
 
 export const dynamic = 'force-dynamic';
+// Watchtower reads the sheet every 5 minutes (cache) and words the Monday brief with a model (20 s cap).
+export const maxDuration = 60;
 
 const BATCH = 20;
 const ESCALATE_AFTER_MS = 15 * 60_000;
@@ -159,5 +162,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, ...counts }, { status: 500 });
   }
 
-  return NextResponse.json({ ok: true, ...counts });
+  // 4. Phase 3 Watchtower: aging cars, stale leads, briefs. Its own try, so it never blocks the lead pushes above.
+  // Only on the 5-minute timer (cron-job.org sends {"watch":true}), never on a lead ping: public forms must not drive a full pass.
+  if (!(await req.json().then((b) => b?.watch === true, () => false))) return NextResponse.json({ ok: true, ...counts });
+  let watch: WatchCounts | { error: true };
+  try {
+    watch = await runWatchtower(now);
+  } catch (e) {
+    console.error('Watchtower failed:', (e as { message?: string })?.message ?? 'unknown error');
+    watch = { error: true };
+  }
+
+  return NextResponse.json({ ok: true, ...counts, watch });
 }

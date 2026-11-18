@@ -1,3 +1,4 @@
+import { displayMake } from '@/lib/canon';
 import type { CarFacts } from '@/lib/ledger-rules';
 
 /** A sheet car as the browser sees it: Sold To (buyer names, phones) stays on the server. */
@@ -37,4 +38,4 @@ export const ZONES: { band: Band; label: string; dot: string }[] = [
 ];
 
 export const carName = (c: { year: string | number | null; make: string | null; model: string | null }) =>
-  [c.year, c.make, c.model].filter(Boolean).join(' ');
+  [c.year, c.make && displayMake(c.make), c.model].filter(Boolean).join(' ');

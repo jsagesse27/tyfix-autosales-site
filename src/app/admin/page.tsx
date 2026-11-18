@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getLedger } from '@/lib/ledger';
 import { nyDateKey } from '@/lib/ny-time';
-import type { OwnerFilter } from '@/lib/ledger-rules';
+import { toFacts, type OwnerFilter } from '@/lib/ledger-rules';
 import HomeDashboard, { type HomeCar, type HomeLead, type HomeAppointment, type HomeVehicle } from '@/components/admin/home/HomeDashboard';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export default async function AdminHome() {
   const now = new Date();
   const todayKey = nyDateKey(now);
 
-  const [ledger, leadsRes, apptRes, vehiclesRes, userRes] = await Promise.all([
+  const [ledger, leadsRes, apptRes, vehiclesRes, userRes, settingsRes] = await Promise.all([
     getLedger().catch((e: unknown) => {
       console.error('Ledger read failed:', e instanceof Error ? e.message : 'unknown error');
       return null;
@@ -28,6 +28,7 @@ export default async function AdminHome() {
       .in('status', ['pending', 'confirmed']),
     supabase.from('vehicles').select('id, stock_number, year, make, model, listing_status, price, photos:vehicle_photos(id)'),
     supabase.auth.getUser(),
+    supabase.from('business_settings').select('monthly_bar').eq('id', 1).maybeSingle(),
   ]);
 
   // An empty list here silently marks every car "not on site" and hides To list, so say so.
@@ -38,18 +39,14 @@ export default async function AdminHome() {
     ? await supabase.from('admin_preferences').select('layout, owner_filter').eq('user_id', userId).maybeSingle()
     : { data: null };
 
-  // Buyer names and phones (Sold To) never leave the server.
-  const cars: HomeCar[] | null = ledger
-    ? ledger.cars.map(({ soldTo: _soldTo, ...c }) => {
-        void _soldTo;
-        return c;
-      })
-    : null;
+  // Buyer names and phones (Sold To) and the raw source never leave the server.
+  const cars: HomeCar[] | null = ledger ? ledger.cars.map(toFacts) : null;
 
   return (
     <HomeDashboard
       cars={cars}
       readAt={ledger?.readAt ?? null}
+      fromSnapshot={ledger?.source === 'snapshot'}
       leads={leadsRes.error ? null : ((leadsRes.data ?? []) as HomeLead[])}
       appointments={(apptRes.data ?? []) as HomeAppointment[]}
       vehicles={(vehiclesRes.data ?? []) as HomeVehicle[]}
@@ -57,6 +54,7 @@ export default async function AdminHome() {
       owner={(prefs?.owner_filter as OwnerFilter) ?? 'Ty'}
       todayKey={todayKey}
       nowIso={now.toISOString()}
+      monthlyBar={settingsRes.data?.monthly_bar ?? null}
     />
   );
 }

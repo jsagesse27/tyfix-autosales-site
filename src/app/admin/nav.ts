@@ -7,6 +7,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { label: 'Home', href: '/admin', bullet: 'H' },
       { label: 'Leads', href: '/admin/leads', bullet: 'L' },
       { label: 'Appointments', href: '/admin/appointments', bullet: 'A' },
+      { label: 'Brief', href: '/admin/brief', bullet: 'W' },
     ],
   },
   {

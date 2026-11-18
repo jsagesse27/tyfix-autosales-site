@@ -36,6 +36,8 @@ const PERIODS: { id: Period; label: string }[] = [
 const SHEET_DOWN = 'Sheet unreachable, try again shortly.';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDay = (key: string) => `${MONTHS[+key.slice(5, 7) - 1]} ${+key.slice(8)}`;
+const readTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** Counts up to `target` in ~600 ms (ease-out, no overshoot); instant when the viewer asks for less motion. */
 function useCountUp(target: number): number {
@@ -121,6 +123,7 @@ function Panel({ bullet, title, action, children, flash }: { bullet: string; tit
 export default function HomeDashboard({
   cars,
   readAt,
+  fromSnapshot,
   leads,
   appointments,
   vehicles,
@@ -128,9 +131,11 @@ export default function HomeDashboard({
   owner: initialOwner,
   todayKey,
   nowIso,
+  monthlyBar,
 }: {
   cars: HomeCar[] | null;
   readAt: string | null;
+  fromSnapshot: boolean;
   leads: HomeLead[] | null;
   appointments: HomeAppointment[];
   vehicles: HomeVehicle[];
@@ -138,6 +143,7 @@ export default function HomeDashboard({
   owner: OwnerFilter;
   todayKey: string;
   nowIso: string;
+  monthlyBar: number | null;
 }) {
   const [owner, setOwner] = useState<OwnerFilter>(initialOwner);
   const [period, setPeriod] = useState<Period>('this_month');
@@ -280,6 +286,12 @@ export default function HomeDashboard({
         </select>
       </div>
 
+      {fromSnapshot && readAt && (
+        <p className="rounded-[6px] border border-light-yellow bg-white px-3 py-2 text-sm font-bold" role="status">
+          Sheet unreachable. From the last good copy, {readTime(readAt)}.
+        </p>
+      )}
+
       {/* Four tiles */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border border-lot-hair bg-lot-hair lg:grid-cols-4">
         <Tile index={0} label="In stock" value={stock?.money ?? null} format={usd}>
@@ -405,7 +417,7 @@ export default function HomeDashboard({
                 </div>
               }
             >
-              <Widget id={id} cars={cars} owner={owner} range={range} leads={leads} vehicles={vehicles} todayKey={todayKey} />
+              <Widget id={id} cars={cars} owner={owner} range={range} leads={leads} vehicles={vehicles} todayKey={todayKey} monthlyBar={monthlyBar} />
             </Panel>
           ))}
         </div>
@@ -417,7 +429,7 @@ export default function HomeDashboard({
         </button>
         <p className="text-xs text-lot-muted">
           {saveError && <span className="font-bold text-light-red">Layout not saved. </span>}
-          {readAt && `Money from Ty’s sheet, read ${new Date(readAt).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })}.`}
+          {readAt && (fromSnapshot ? `From the last good copy, ${readTime(readAt)}.` : `Money from Ty’s sheet, read ${readTime(readAt)}.`)}
         </p>
       </div>
 

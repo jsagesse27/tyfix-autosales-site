@@ -16,6 +16,51 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'nov-14-2026',
+    date: 'November 14, 2026',
+    target: 'Executive Leadership',
+    title: 'An Admin That Speaks Up',
+    summary: 'The admin now tells you when a car is sitting too long, a lead goes a day without a call, or a sale is missing its price, and sends a short brief every Monday morning.',
+    sections: [
+      {
+        title: '1. Cleaner Counting',
+        items: [
+          {
+            action: 'Makes and sources are cleaned up for counting: "chevy" and "Chevrolet" count as one make, and "Adesa li", "Adesa LI" and "Adesa" count as one source.',
+            explanation: 'Your sheet is not changed. The admin reads it the same way the monthly report does, so the numbers agree.'
+          }
+        ]
+      },
+      {
+        title: '2. Alerts and the Monday Brief',
+        items: [
+          {
+            action: 'New alerts on your phone: a car passes 30, 45 or 60 days; a new lead goes a day with no call or text; a follow-up is a day overdue; an appointment is two hours past and not marked; a car is marked sold with no price; a car bought three days ago is still not listed; a car is priced too close to what you paid.',
+            explanation: 'Each one comes once, not every day. Car alerts wait between 9 pm and 8 am and arrive at 8 am. Lead alerts come any time.'
+          },
+          {
+            action: 'Every Monday at 8 am: a short brief on last week\'s sales and profit, money in stock, the oldest cars, how fast leads got a call, your best source, and how the month is doing. On the 1st, a look back at the month before.',
+            explanation: 'Open Brief in the menu to read past ones and the figures each one used.'
+          },
+          {
+            action: 'Settings has a new Business numbers card: your monthly bar (rent plus payroll) and the lowest profit you want per car.',
+            explanation: 'The brief measures the month against your bar, and the price alert uses your per-car number. Add the Monthly bar widget on Home to watch it fill up during the month.'
+          }
+        ]
+      },
+      {
+        title: '3. When the Sheet Is Down',
+        items: [
+          {
+            action: 'If Google Sheets cannot be reached, Home uses the last good copy and say what time it is from.',
+            explanation: 'Before, the money tiles went blank. The copy holds no buyer names or phone numbers.'
+          }
+        ]
+      }
+    ],
+    conclusion: 'The brief and alerts also go to a TyFix sheet your Jason bots can read, without sources, buyers or VINs.'
+  },
+  {
     id: 'nov-12-2026',
     date: 'November 12, 2026',
     target: 'Executive Leadership',
