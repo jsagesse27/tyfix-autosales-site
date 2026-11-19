@@ -116,6 +116,11 @@ export default function EditVehiclePage() {
     const sheet = await writeToIntakeSheet([String(params.id)]);
     setStatus(sheet.lines);
     setSaving(false);
+    // Stay put when the sheet write failed: leaving would hide the only message saying Ty's sheet is behind.
+    if (sheet.ok) {
+      router.push('/admin/inventory');
+      router.refresh();
+    }
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -129,7 +134,10 @@ export default function EditVehiclePage() {
       if (!(await uploadVehiclePhoto(supabase, String(params.id), files[i], photos.length + i))) failed++;
     }
     if (failed) setStatus([{ tone: 'warn', text: `${failed} of ${files.length} photos did not upload. The car is saved; try adding them again.` }]);
-    await loadVehicle();
+    // Refresh the photos only. Reloading the whole car reset the form to what was last saved,
+    // so details typed before adding photos were gone by the time Save was pressed.
+    const { data } = await supabase.from('vehicle_photos').select('*').eq('vehicle_id', params.id).order('sort_order');
+    if (data) setPhotos(data as VehiclePhoto[]);
     setUploading(false);
   };
 
