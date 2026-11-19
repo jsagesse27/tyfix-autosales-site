@@ -122,6 +122,10 @@ The car screens are three routes: `inventory/[id]` (edit), `inventory/new` (Buy)
   first. The trigger `vehicles_track_listing` stamps `listed_at` the first time a car is Active
   and logs price changes once a car has been listed and is not sold, so every write path (edit
   page, bulk price, list dropdown) is covered. `SimilarVehicles` now filters the cached lot.
+  A typo'd price is fixed by deleting its rows on the edit page's `PriceHistoryCard.tsx`
+  (audit 2026-11-18 #1); nothing filters short-lived prices automatically. `getCachedVehicles()`
+  throws when the vehicles read fails, so ISR keeps the last good page instead of caching an
+  empty lot (audit #2).
   Migration `20261118_01` before the deploy; `20261118_02` (drops `featured_label`,
   `inspection_status`, `history_report_url`) only **after** it is live.
 - Design reference for the **public site**: `design-system/tyfix-auto-sales/MASTER.md`. The **admin**

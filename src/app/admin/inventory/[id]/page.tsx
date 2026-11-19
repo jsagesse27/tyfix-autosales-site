@@ -18,6 +18,7 @@ import VinOverrideModal from '@/components/admin/VinOverrideModal';
 import SheetLink from './SheetLink';
 import PurchaseFields from '@/components/admin/PurchaseFields';
 import SaleFields from '@/components/admin/SaleFields';
+import PriceHistoryCard from '@/components/admin/PriceHistoryCard';
 import { uploadVehiclePhoto, writeToIntakeSheet } from '../vehicle-io';
 import { useVinLookup } from '../useVinLookup';
 import Notices, { type Notice } from '@/components/admin/Notices';
@@ -55,6 +56,7 @@ export default function EditVehiclePage() {
   const [legacy, setLegacy] = useState('');
   /** What the last save or upload did. Stays until the next one. */
   const [status, setStatus] = useState<Notice[]>([]);
+  const [historyKey, setHistoryKey] = useState(0); // a save can add a price change
 
   const { vinLoading, vinError, vinSuccess, lookup, overrideData, applyOverride, cancelOverride } =
     useVinLookup(form, setForm, { askBeforeReplacing: true });
@@ -109,6 +111,7 @@ export default function EditVehiclePage() {
       return;
     }
     await clearCacheByKey('vehicles');
+    setHistoryKey((k) => k + 1);
     const sheet = await writeToIntakeSheet([String(params.id)]);
     setStatus(sheet.lines);
     setSaving(false);
@@ -316,6 +319,8 @@ export default function EditVehiclePage() {
       </PurchaseFields>
 
       {form.listing_status === 'sold' && <SaleFields form={form} onChange={u} />}
+
+      <PriceHistoryCard key={historyKey} vehicleId={String(params.id)} />
 
       {/* Status */}
       <div className="admin-card">
