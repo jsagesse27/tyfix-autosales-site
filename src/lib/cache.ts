@@ -18,7 +18,7 @@ import type { Vehicle, Testimonial, SiteSettings, SiteContent, HomepageSection, 
 export const getCachedVehicles = unstable_cache(
   async () => {
     const supabase = createPublicClient();
-    const [{ data }, { data: deals }] = await Promise.all([
+    const [{ data, error }, { data: deals, error: dealsError }] = await Promise.all([
       supabase
         .from('vehicles')
         .select('*, photos:vehicle_photos(*), price_history:vehicle_price_history(old_price, new_price, changed_at)')
@@ -27,6 +27,9 @@ export const getCachedVehicles = unstable_cache(
       // A failed call only costs the Best Deal label, never the inventory.
       supabase.rpc('best_deal_vehicle_ids'),
     ]);
+    // Throw, never cache an empty lot: Next keeps serving the last good page.
+    if (error) throw new Error(`vehicles read failed: ${error.code} ${error.message}`);
+    if (dealsError) console.warn(`best_deal_vehicle_ids failed: ${dealsError.code}`);
     const cars = (data as Vehicle[]) || [];
     const bestDeals = new Set(((deals as { vehicle_id: string }[]) || []).map((d) => d.vehicle_id));
     const labels = assignLabels(cars, bestDeals, new Date());

@@ -34,6 +34,10 @@ export const changelogs: ChangelogItem[] = [
             explanation: 'Setting the first price before a car is listed does not count. If you raise a price, the label comes off until the next drop.'
           },
           {
+            action: 'Typed a price wrong? The car\'s edit page has a Price History card. Delete both the wrong price and the fix, and buyers stop seeing them.',
+            explanation: 'Otherwise a typo like $25,000 for $2,500 would show buyers a $22,500 discount that never existed.'
+          },
+          {
             action: 'Best Deal: priced at least 15% under what your similar cars sold for (within 2 model years and 30,000 miles, with at least 3 past sales to compare).',
             explanation: 'Buyers never see your sold prices. The site only learns which cars qualify.'
           },
