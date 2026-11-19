@@ -12,6 +12,8 @@ export type VehicleForm = {
   transmission: string; engine: string; fuel_type: string; drivetrain: string;
   cylinders: string; doors: number; condition_notes: string;
   listing_status: string;
+  /** YYYY-MM-DD the current repair began; '' when not in repair. */
+  repair_since: string;
   sort_order: number;
   // Acquisition. Only what the trimmed purchase card shows. Old title,
   // notes, repair and seller's-fee values live in `legacyLine` instead, so the
@@ -28,7 +30,7 @@ export const emptyVehicleForm = (): VehicleForm => ({
   stock_number: '', vin: '', body_type: 'Sedan', exterior_color: '', interior_color: '',
   transmission: 'Automatic', engine: '', fuel_type: 'Gasoline', drivetrain: 'FWD',
   cylinders: '', doors: 4, condition_notes: '',
-  listing_status: 'active',
+  listing_status: 'active', repair_since: '',
   sort_order: 0,
   purchase_date: '', acquisition_source: '', purchase_price: 0,
   extra_fees: 0,
@@ -47,7 +49,7 @@ export function vehicleFormFrom(v: Vehicle): VehicleForm {
     engine: v.engine || '', fuel_type: v.fuel_type || 'Gasoline',
     drivetrain: v.drivetrain || 'FWD', cylinders: v.cylinders || '', doors: v.doors || 4,
     condition_notes: v.condition_notes || '',
-    listing_status: v.listing_status,
+    listing_status: v.listing_status, repair_since: v.repair_since || '',
     sort_order: v.sort_order,
     purchase_date: v.purchase_date || '',
     acquisition_source: v.acquisition_source || '',
@@ -87,6 +89,8 @@ export function toVehiclePayload(form: VehicleForm, now: Date) {
     engine: form.engine || null,
     cylinders: form.cylinders || null,
     condition_notes: form.condition_notes || null,
+    // repair_days is never sent: the trigger banks it when a repair ends.
+    repair_since: form.repair_since || null,
     // Acquisition. Empty is null, not zero — "no repairs" and "nobody has
     // priced the repairs yet" are different answers and the sheet shows both.
     purchase_date: form.purchase_date || null,

@@ -106,6 +106,12 @@ assert.equal(summarizeStock(c2, 'Ty').noAskingPrice, 1, 'lexus has no asking pri
 assert.deepEqual(profitDiffers(c2, 'Ty'), { rows: 3, differs: 2 }, 'toyota (3000 − 2500 ≠ 600) and buick (2000 − 900 ≠ 1000)');
 assert.equal(daysOnLot(c2[3], '2026-11-12'), 31);
 assert.equal(daysOnLot(c2[0], '2026-11-12'), null, 'sold cars are off the lot');
+// Repair pauses the clock. c2[3] was bought 31 days before 2026-11-12.
+assert.equal(daysOnLot({ ...c2[3], repairDays: 5 }, '2026-11-12'), 26, 'finished repairs come off');
+assert.equal(daysOnLot({ ...c2[3], state: 'in_repair', repairSince: '2026-11-02', repairDays: 5 }, '2026-11-12'), 16, 'and so does the current one');
+assert.equal(daysOnLot({ ...c2[3], state: 'in_repair', repairSince: '2026-11-02' }, '2026-11-20'), 21, 'frozen while in repair');
+assert.equal(daysOnLot({ ...c2[3], state: 'in_repair' }, '2026-11-12'), null, 'in repair on the sheet, no start in the admin: no count');
+assert.equal(daysOnLot({ ...c2[3], repairDays: 99 }, '2026-11-12'), 0, 'never below zero');
 
 // Periods. This month vs last month to the same day, cut at a short month's end.
 assert.deepEqual(periodRange('this_month', '2026-11-12'), {

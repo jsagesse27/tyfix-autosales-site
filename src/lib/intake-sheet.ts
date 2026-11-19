@@ -305,7 +305,22 @@ export type IntakeVehicle = {
   sold_price: number | null;
   sold_date: string | null;
   sold_to: string | null;
+  /** listing_status === 'in_repair'. Left out = What's Needed is handled as before. */
+  in_repair?: boolean;
 };
+
+/**
+ * What's Needed with the repair marker on or off (2026-11-18). The sheet says
+ * a car is in repair when the cell starts with "in repair" (ledger-rules.ts,
+ * JOVIS generate_metrics.py), so the admin's status writes that prefix and
+ * leaving repair strips it, keeping any note after it ("In repair, trans").
+ */
+export function withRepair(text: string, inRepair: boolean): string {
+  const t = text.trim();
+  const marked = t.toLowerCase().startsWith('in repair');
+  if (inRepair) return marked ? t : t ? `IN REPAIR, ${t}` : 'IN REPAIR';
+  return marked ? t.replace(/^in repair[\s,:;.-]*/i, '') : t;
+}
 
 /**
  * ISO date to the M/D/YYYY the sheet already uses ('8/25/2026'). Split on the
@@ -366,7 +381,7 @@ export function buildIntakeRow(
   put(col.titleOnHand, v.title_on_hand === null ? '' : v.title_on_hand ? 'Yes' : 'No');
   put(col.titleStatus, v.title_status ?? '');
   put(col.purchasePrice, money(v.purchase_price));
-  put(col.whatsNeeded, v.whats_needed ?? '');
+  put(col.whatsNeeded, v.in_repair === undefined ? v.whats_needed ?? '' : withRepair(v.whats_needed ?? '', v.in_repair));
   put(col.repairCost, money(v.repair_cost_est));
   put(col.extraFees, money(v.extra_fees));
   put(col.sellersFee, money(v.sellers_fee));
@@ -455,6 +470,14 @@ export function buildUpdateCells(
     // ever shows up as noise in the status line.
     if (cell(existing, i) === value) continue;
     cells.push({ column: i, value });
+  }
+  // The repair marker. The one cell an update may blank: a What's Needed that
+  // only said "IN REPAIR" when the car leaves repair.
+  if (v.in_repair !== undefined && col.whatsNeeded >= 0 && col.whatsNeeded < width) {
+    const now = cell(existing, col.whatsNeeded);
+    const next = withRepair((v.whats_needed ?? '').trim() || now, v.in_repair);
+    const rest = cells.filter((c) => c.column !== col.whatsNeeded);
+    return next === now ? rest : [...rest, { column: col.whatsNeeded, value: next }];
   }
   return cells;
 }

@@ -20,10 +20,23 @@ export type Ledger = {
  */
 const readSheet = unstable_cache(
   async (): Promise<Ledger> => {
-    const { cars, drops } = parseLedger(await readGrid());
+    const parsed = parseLedger(await readGrid());
+    const { drops } = parsed;
+    const db = createAdminClient();
+    // The admin's repair clock, by stock number, for daysOnLot(). A failed read costs the pause, never the ledger.
+    const { data: repairs, error: repairError } = await db.from('vehicles')
+      .select('stock_number, repair_since, repair_days')
+      .not('stock_number', 'is', null)
+      .or('repair_since.not.is.null,repair_days.gt.0');
+    if (repairError) console.error('Repair clock read failed:', repairError.message);
+    const clock = new Map((repairs ?? []).map((r) => [String(r.stock_number).toUpperCase(), r]));
+    const cars = parsed.cars.map((c) => {
+      const r = c.stock ? clock.get(c.stock.toUpperCase()) : undefined;
+      return r ? { ...c, repairSince: r.repair_since as string | null, repairDays: r.repair_days as number } : c;
+    });
     const readAt = new Date().toISOString();
     // Without Sold To or the raw source: nothing that reads the snapshot needs buyer names or phones.
-    const { error } = await createAdminClient()
+    const { error } = await db
       .from('ledger_snapshot')
       .upsert({ id: 1, cars: cars.map(toFacts), read_at: readAt });
     if (error) console.error('Ledger snapshot save failed:', error.message);

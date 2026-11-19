@@ -46,6 +46,8 @@ export const LISTING_STATUSES = [
   { value: 'active', label: '✅ Active', emoji: '✅' },
   { value: 'sold', label: '🔴 Sold', emoji: '🔴' },
   { value: 'hidden', label: '⬜ Hidden', emoji: '⬜' },
+  // Not on the site, and its days don't count toward days on the lot.
+  { value: 'in_repair', label: '🔧 In repair', emoji: '🔧' },
 ];
 
 export const PRICE_RANGES = [

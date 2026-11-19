@@ -53,6 +53,13 @@ export type LedgerCar = {
   state: CarState;
   /** Purchase to sale, sold cars only; a sale dated before the buy is a typo, not a fact. */
   daysHeld: number | null;
+  /**
+   * The admin's repair clock (vehicles.repair_since / repair_days), joined by
+   * stock number in ledger.ts. Not on the sheet, so parseLedger never sets
+   * them and JOVIS's collector has no counterpart: admin-only.
+   */
+  repairSince?: string | null;
+  repairDays?: number;
 };
 
 // Placeholders typed into cells. Case-insensitive.
@@ -295,9 +302,19 @@ export function profitDiffers(cars: CarFacts[], owner: OwnerFilter): { rows: num
   return { rows: rows.length, differs: rows.filter((c) => Math.abs(c.soldPrice! - c.totalIntoCar! - c.profit!) >= 1).length };
 }
 
-/** Days a car still owned has been on the lot, as of a YYYY-MM-DD day. */
+/**
+ * Days a car still owned has been on the lot, as of a YYYY-MM-DD day. Days in
+ * repair don't count: finished repairs (repairDays) and the current one
+ * (since repairSince) come off. A car in repair on the sheet with no start in
+ * the admin has no count, because its repair could have begun any day.
+ */
 export function daysOnLot(car: CarFacts, todayKey: string): number | null {
-  return car.state === 'in_stock' || car.state === 'in_repair' ? daysBetween(car.purchaseDate, todayKey) : null;
+  if (car.state !== 'in_stock' && car.state !== 'in_repair') return null;
+  if (car.state === 'in_repair' && !car.repairSince) return null;
+  const owned = daysBetween(car.purchaseDate, todayKey);
+  if (owned === null) return null;
+  const paused = (car.repairDays ?? 0) + (car.repairSince ? daysBetween(car.repairSince, todayKey) ?? 0 : 0);
+  return Math.max(0, owned - paused);
 }
 
 export type Period = 'this_month' | 'last_month' | 'last_30';

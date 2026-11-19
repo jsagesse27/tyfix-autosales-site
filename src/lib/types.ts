@@ -25,7 +25,10 @@ export interface Vehicle {
   cylinders: string | null;
   doors: number;
   condition_notes: string | null;
-  listing_status: 'active' | 'sold' | 'hidden';
+  listing_status: 'active' | 'sold' | 'hidden' | 'in_repair';
+  // Repair clock (migration 20261118_04): the trigger keeps both, days on the lot skip them.
+  repair_since: string | null;
+  repair_days: number;
   listed_at: string | null; // first time the car went Active, set by a trigger
   sort_order: number;
   created_at: string;
