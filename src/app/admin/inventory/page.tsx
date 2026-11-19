@@ -10,6 +10,9 @@ import type { Vehicle } from '@/lib/types';
 import BillOfSaleModal from '@/components/admin/BillOfSaleModal';
 import { Money } from '@/components/admin/PurchaseFields';
 import BulkEditBar from '@/components/admin/BulkEditBar';
+import PriceChangesBar from '@/components/admin/PriceChangesBar';
+import { pendingChanges, type PriceEdit } from '@/lib/bulk-price';
+import { savePrices, undoPrices } from './price-io';
 import Notices, { type Notice } from '@/components/admin/Notices';
 import { clearCacheByKey } from '../actions';
 import { needsListing } from '@/lib/listing';
@@ -29,6 +32,13 @@ export default function AdminInventoryPage() {
   const [markingSold, setMarkingSold] = useState(false);
   const [sheetStatus, setSheetStatus] = useState<Notice[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Unsaved prices (car id → dollars), typed in the list or filled by a bulk rule.
+  // Kept across filter and search changes; the review lists every one.
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savingPrices, setSavingPrices] = useState(false);
+  // The last saved batch, for Undo. Page state only: gone on the next save or on leaving.
+  const [lastBatch, setLastBatch] = useState<PriceEdit[] | null>(null);
 
   const supabase = createClient();
 
@@ -85,6 +95,45 @@ export default function AdminInventoryPage() {
   });
   const toggleAll = () => setSelectedIds(allSelected ? new Set() : new Set(filtered.map((v) => v.id)));
 
+  const names = new Map(vehicles.map((v) => [v.id, `${v.year} ${v.make} ${v.model}${v.stock_number ? ` (${v.stock_number})` : ''}`]));
+  const stockOf = new Map(vehicles.map((v) => [v.id, v.stock_number]));
+  const edits = pendingChanges(vehicles, pending);
+
+  /** Enter or blur: keep a whole, non-negative price; an empty box drops the change. */
+  const commitPrice = (id: string, raw: string) => {
+    const n = Math.round(Number(raw));
+    setPending((prev) => {
+      const next = { ...prev };
+      if (raw.trim() === '' || !Number.isFinite(n) || n < 0) delete next[id]; else next[id] = n;
+      return next;
+    });
+    setEditingId(null);
+  };
+
+  const saveAllPrices = async () => {
+    setSavingPrices(true);
+    const { lines, saved } = await savePrices(supabase, edits, names, stockOf);
+    setSheetStatus(lines);
+    setLastBatch(saved.length ? saved : null);
+    // Failed ones stay pending for a retry.
+    setPending((prev) => {
+      const next = { ...prev };
+      for (const e of saved) delete next[e.id];
+      return next;
+    });
+    setSavingPrices(false);
+    loadVehicles();
+  };
+
+  const undoLastBatch = async () => {
+    if (!lastBatch) return;
+    setSavingPrices(true);
+    setSheetStatus(await undoPrices(supabase, lastBatch, names, stockOf));
+    setLastBatch(null);
+    setSavingPrices(false);
+    loadVehicles();
+  };
+
   const updateStatus = async (id: string, status: string) => {
     // .select() so a write row security blocks (no error, zero rows) is caught too.
     const { data, error } = await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', id).select('id');
@@ -105,6 +154,7 @@ export default function AdminInventoryPage() {
   const onStatusChange = (v: Vehicle, status: string) => {
     if (status !== 'sold' || v.listing_status === 'sold') return updateStatus(v.id, status);
     setSheetStatus([]);
+    setLastBatch(null); // the card is about this sale now; Undo would revert prices
     setSoldPrice(v.sold_price ?? 0);
     setSoldPrompt(v);
   };
@@ -221,7 +271,12 @@ export default function AdminInventoryPage() {
       {sheetStatus.length > 0 && (
         <div className="admin-card flex items-start justify-between gap-3">
           <Notices lines={sheetStatus} className="flex-1" />
-          <button type="button" onClick={() => setSheetStatus([])} aria-label="Dismiss" className="flex h-11 w-11 shrink-0 items-center justify-center text-lot-muted hover:text-lot-ink">
+          {lastBatch && (
+            <button type="button" onClick={undoLastBatch} disabled={savingPrices} className="btn-admin-outline min-h-11 shrink-0 text-sm">
+              Undo
+            </button>
+          )}
+          <button type="button" onClick={() => { setSheetStatus([]); setLastBatch(null); }} aria-label="Dismiss" className="flex h-11 w-11 shrink-0 items-center justify-center text-lot-muted hover:text-lot-ink">
             <X size={16} />
           </button>
         </div>
@@ -284,7 +339,39 @@ export default function AdminInventoryPage() {
                     </td>
                     <td className="flex md:table-cell items-center justify-between p-1 md:p-3 font-bold text-lot-ink tabular">
                       <span className="md:hidden lot-label">Price</span>
-                      {formatPrice(v.price)}
+                      {v.listing_status === 'sold' ? (
+                        formatPrice(v.price)
+                      ) : editingId === v.id ? (
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          autoFocus
+                          defaultValue={pending[v.id] ?? v.price}
+                          className="input-field !w-28 !py-2 min-h-11 tabular"
+                          aria-label={`New price for ${car}`}
+                          onBlur={(e) => commitPrice(v.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur();
+                            // Escape restores what the box opened with, then commits that: no change.
+                            if (e.key === 'Escape') { e.currentTarget.value = String(pending[v.id] ?? v.price); e.currentTarget.blur(); }
+                          }}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(v.id)}
+                          className="flex min-h-11 items-center gap-2 rounded-[6px] px-2 -mx-2 hover:bg-lot-ground tabular"
+                          aria-label={`Edit price for ${car}, now ${formatPrice(v.price)}`}
+                        >
+                          {v.id in pending && pending[v.id] !== v.price ? (
+                            <>
+                              <span className="font-normal text-lot-muted line-through">{formatPrice(v.price)}</span>
+                              {formatPrice(pending[v.id])}
+                            </>
+                          ) : formatPrice(v.price)}
+                        </button>
+                      )}
                     </td>
                     <td className="flex md:table-cell items-center justify-between p-1 md:p-3 text-lot-ink tabular">
                       <span className="md:hidden lot-label">Mileage</span>
@@ -332,16 +419,27 @@ export default function AdminInventoryPage() {
         )}
       </div>
 
-      {selected.length > 0 && (
+      {/* One fixed bar at a time: the selection bar while cars are ticked, else the unsaved prices. */}
+      {selected.length > 0 ? (
         <BulkEditBar
           selected={selected}
           onClear={() => setSelectedIds(new Set())}
-          onDone={(lines) => { setSheetStatus(lines); setSelectedIds(new Set()); loadVehicles(); }}
+          onDone={(lines) => { setSheetStatus(lines); setLastBatch(null); setSelectedIds(new Set()); loadVehicles(); }}
+          onFill={(prices) => setPending((prev) => ({ ...prev, ...prices }))}
+        />
+      ) : edits.length > 0 && (
+        <PriceChangesBar
+          edits={edits}
+          names={names}
+          working={savingPrices}
+          onSave={saveAllPrices}
+          onDiscard={() => setPending({})}
+          onRemove={(id) => setPending((prev) => { const next = { ...prev }; delete next[id]; return next; })}
         />
       )}
 
-      {/* Room under the last row so the fixed bulk bar never covers it. */}
-      <p className={`text-xs text-lot-muted tabular text-center ${selected.length > 0 ? 'pb-72' : ''}`}>{filtered.length} car{filtered.length !== 1 ? 's' : ''}</p>
+      {/* Room under the last row so a fixed bar never covers it. */}
+      <p className={`text-xs text-lot-muted tabular text-center ${selected.length > 0 || edits.length > 0 ? 'pb-72' : ''}`}>{filtered.length} car{filtered.length !== 1 ? 's' : ''}</p>
 
       {soldPrompt && (
         <div className="fixed inset-0 z-40 flex items-end lg:items-center lg:justify-center" role="dialog" aria-modal="true" aria-label="Mark sold">

@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { formatPrice } from '@/lib/utils';
 import { applyPriceChange, type PriceChange } from '@/lib/bulk-price';
 import type { Vehicle } from '@/lib/types';
 import type { Notice } from './Notices';
 import { clearCacheByKey } from '@/app/admin/actions';
+import { NOT_SAVED } from '@/app/admin/inventory/price-io';
 
 /**
  * The bar that appears when cars are selected on the inventory list.
@@ -16,10 +16,9 @@ import { clearCacheByKey } from '@/app/admin/actions';
  * and named as skipped: a sale needs its own price per car and has its own
  * prompt, and flipping a sold car back to Active would list a car that is gone.
  *
- * Price changes go to the intake sheet through /api/sheet/intake, the same
- * route a single-car save uses, so the sheet's Asking Price follows under the
- * same fill and app-wins rules. Cars with no stock number are left out of that
- * call, because the route has nothing to key their row on.
+ * Price does not save: it fills the list's unsaved price changes, which can
+ * still be adjusted car by car, and PriceChangesBar saves them through
+ * inventory/price-io.ts (2026-11-18).
  */
 
 type Panel = 'price' | 'status' | null;
@@ -32,8 +31,6 @@ const PRICE_MODES: { value: string; label: string; kind: PriceChange['kind']; si
   { value: 'up%', label: 'Raise by %', kind: 'percent', sign: 1 },
 ];
 
-const NOT_SAVED = 'Not saved: you may be signed out. Refresh and sign in, then try again.';
-
 const name = (v: Vehicle) => `${v.year} ${v.make} ${v.model}${v.stock_number ? ` (${v.stock_number})` : ''}`;
 
 type Props = {
@@ -41,9 +38,11 @@ type Props = {
   onClear: () => void;
   /** Called after any write, with the lines to show the operator. */
   onDone: (lines: Notice[]) => void;
+  /** New prices (car id → dollars) for the list's unsaved changes. */
+  onFill: (prices: Record<string, number>) => void;
 };
 
-export default function BulkEditBar({ selected, onClear, onDone }: Props) {
+export default function BulkEditBar({ selected, onClear, onDone, onFill }: Props) {
   const supabase = createClient();
   const [panel, setPanel] = useState<Panel>(null);
   const [mode, setMode] = useState('down$');
@@ -72,49 +71,11 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
     onDone(lines.filter((l): l is Notice => l !== null));
   };
 
-  const applyPrice = async () => {
-    setWorking(true);
-    const now = new Date().toISOString();
-    // One update per car: each car's new price is different. `.select('id')`
-    // because row security blocks a signed-out write with no error, just 0 rows.
-    const results = await Promise.all(changes.map(({ v, after }) =>
-      supabase.from('vehicles').update({ price: after, updated_at: now }).eq('id', v.id).select('id')
-        .then(({ data, error }) => ({ v, error: error?.message ?? (data?.length ? null : NOT_SAVED) }))));
-    const failed = results.filter((r) => r.error);
-    const saved = results.filter((r) => !r.error).map((r) => r.v);
-    const lines: (Notice | null)[] = [
-      saved.length ? { tone: 'ok', text: `New price saved on ${saved.length} car${saved.length === 1 ? '' : 's'}.` } : null,
-      ...failed.map((r): Notice => ({ tone: 'fail', text: `${name(r.v)}: ${r.error}` })),
-      skippedLine ? { tone: 'warn', text: skippedLine } : null,
-    ];
-
-    const toSheet = saved.filter((v) => v.stock_number);
-    const noStock = saved.filter((v) => !v.stock_number);
-    if (noStock.length) lines.push({ tone: 'warn', text: `Not on the sheet (no stock number): ${noStock.map(name).join(', ')}.` });
-    if (toSheet.length) {
-      try {
-        const res = await fetch('/api/sheet/intake', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ vehicleIds: toSheet.map((v) => v.id) }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Could not write to the intake sheet.');
-        const updated: { cells: number }[] = data.updated ?? [];
-        const appended: unknown[] = data.appended ?? [];
-        const synced = updated.filter((u) => u.cells > 0).length;
-        const matched = updated.length - synced;
-        lines.push({ tone: 'ok', text: `Intake sheet: ${synced} synced, ${matched} already matched${
-          appended.length ? `, ${appended.length} added as new rows` : ''}.` });
-        for (const sk of (data.skipped ?? []) as { stockNumber: string; reason: string }[]) {
-          lines.push({ tone: 'warn', text: `${sk.stockNumber || 'a vehicle'}: ${sk.reason}` });
-        }
-      } catch (err) {
-        const reason = err instanceof Error ? err.message : 'Could not write to the intake sheet.';
-        lines.push({ tone: 'fail', text: `Prices are saved, but the intake sheet was not updated: ${reason}` });
-      }
-    }
-    await finish(lines);
+  const fillPrices = () => {
+    onFill(Object.fromEntries(changes.map(({ v, after }) => [v.id, after])));
+    setPanel(null);
+    setAmount('');
+    onClear();
   };
 
   const applyStatus = async (status: 'active' | 'hidden') => {
@@ -165,26 +126,14 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
                 autoFocus
               />
             </div>
-            {preview.length > 0 && (
-              <ul className="max-h-48 overflow-y-auto text-sm divide-y divide-lot-hair">
-                {preview.map(({ v, after }) => (
-                  <li key={v.id} className="flex justify-between gap-3 py-1.5">
-                    <span className="truncate text-lot-ink">{name(v)}</span>
-                    <span className="tabular whitespace-nowrap font-bold">
-                      <span className="text-lot-muted font-normal">{formatPrice(v.price)} →</span> {formatPrice(after)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
             {skippedLine && <p className="text-xs text-[#8a6200]">{skippedLine}</p>}
             <button
               type="button"
-              onClick={applyPrice}
-              disabled={working || changes.length === 0}
+              onClick={fillPrices}
+              disabled={changes.length === 0}
               className="btn-admin w-full justify-center disabled:opacity-50"
             >
-              {working ? 'Saving…' : `Change ${changes.length} price${changes.length === 1 ? '' : 's'}`}
+              {`Fill ${changes.length} price${changes.length === 1 ? '' : 's'}, review before saving`}
             </button>
           </div>
         )}

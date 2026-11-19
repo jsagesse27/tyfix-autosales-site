@@ -16,6 +16,42 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'nov-18-2026-prices',
+    date: 'November 18, 2026',
+    target: 'Executive Leadership',
+    title: 'Change Prices Right From the Car List',
+    summary: 'Tap any price on the Cars list to change it, give several cars different prices and save them at once, and undo a price change if you got it wrong.',
+    sections: [
+      {
+        title: '1. Edit Prices in the List',
+        items: [
+          {
+            action: 'Tap a price on the Cars list and type the new one. Do it on as many cars as you want, then tap Save all in the bar at the bottom.',
+            explanation: 'Nothing changes on the site until you tap Save all. Review shows every car with its old and new price, and Discard throws the changes away.'
+          },
+          {
+            action: 'The bulk Price button (select cars, Price, for example Lower by $200) now fills in the new prices instead of saving them right away.',
+            explanation: 'You can still change any one of them by hand before you tap Save all.'
+          },
+          {
+            action: 'A new price that is double, half, or $0 is marked "Check this one".',
+            explanation: 'It still saves if you meant it. It is there to catch a missing or extra zero.'
+          }
+        ]
+      },
+      {
+        title: '2. Undo',
+        items: [
+          {
+            action: 'After you save, an Undo button appears next to the message. It puts every car back to its old price, on the site and on the sheet.',
+            explanation: 'Buyers do not see a Price Reduced from a change you undid. A car someone changed again in the meantime is left alone and named. Undo lasts until your next save or until you leave the page.'
+          }
+        ]
+      }
+    ],
+    conclusion: null
+  },
+  {
     id: 'nov-18-2026',
     date: 'November 18, 2026',
     target: 'Executive Leadership',

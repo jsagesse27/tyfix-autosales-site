@@ -100,13 +100,22 @@ The car screens are three routes: `inventory/[id]` (edit), `inventory/new` (Buy)
   option: hidden cars with no price or no photos, with a count. Row checkboxes plus "Select all
   shown" (the filtered list; the selection clears when the filter or search changes) open
   `BulkEditBar.tsx`, fixed to the bottom of the screen right of the sidebar, and above the phone bottom bar (`fixed`, not
-  `sticky`, so it stays above the bottom bar wherever the window is scrolled). **Price** (set, raise or lower by
-  dollars or percent, preview of every before → after) saves one update per car, then posts the
-  changed cars that have a stock number to `/api/sheet/intake`, so the sheet's Asking Price
-  follows; a stock number not yet on the sheet gets appended, exactly as a single-car save does.
+  `sticky`, so it stays above the bottom bar wherever the window is scrolled). **Prices are edited in the list
+  (2026-11-18):** tap a price to type a new one; edits are held unsaved in the page's `pending`
+  map (kept across filter and search changes), and bulk **Price** (set, raise or lower by dollars
+  or percent) only fills that map. `PriceChangesBar.tsx` (shown when nothing is selected, so one
+  fixed bar is on screen) reviews every before → after, marks `bigJump()` rows (double, half or
+  $0) "Check this one" without blocking, and **Save all** runs `savePrices()` in
+  `inventory/price-io.ts`: one update per car, then the changed cars with a stock number go to
+  `/api/sheet/intake` as one summary line, so the sheet's Asking Price follows; a stock number
+  not yet on the sheet gets appended, exactly as a single-car save does. Failed cars stay pending.
+  **Undo** in the notice card (until the next save, dismissing it or leaving the page) calls
+  `revert_price_changes()` (migration `20261118_03`, `SECURITY INVOKER`, signed-in only): it
+  reverts only cars still at the new price and deletes both history rows (the change and the
+  revert the trigger writes) in one transaction, then re-syncs the sheet.
   **Status** is Active or Hidden only. Price and status skip sold cars and name them. (The
   **Label** action went with `featured_label`, 2026-11-18.) Every action clears the `vehicles` cache. The price
-  math lives in `src/lib/bulk-price.ts`; run `npm run check:bulk-price` after touching it.
+  math, `pendingChanges()` and `bigJump()` live in `src/lib/bulk-price.ts`; run `npm run check:bulk-price` after touching it.
 - **Dynamic labels (2026-11-18).** Nobody picks a label: `getCachedVehicles()` attaches
   `labels` to every active car through the pure `src/lib/vehicle-labels.ts` (`check:labels`),
   and `getCachedVehicleBySlug()` reads from that lot so the car page and the cards agree
