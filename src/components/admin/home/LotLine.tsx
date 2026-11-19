@@ -49,7 +49,7 @@ export default function LotLine({ stations, vehicles }: { stations: Station[]; v
                 .join(' · ')}
             </span>
           </span>
-          <span className="tabular shrink-0 text-[15px] font-bold">{s.days === null ? 'no date' : `${s.days}d`}</span>
+          <span className="tabular shrink-0 text-[15px] font-bold">{s.days === null ? (s.state === 'in_repair' ? 'paused' : 'no date') : `${s.days}d`}</span>
         </button>
       </li>
     );
@@ -134,7 +134,7 @@ export default function LotLine({ stations, vehicles }: { stations: Station[]; v
                 ['Owner', open.owner],
                 ['Bought', open.purchaseDate ?? 'not on sheet'],
                 ['Source', open.source ?? '–'],
-                ['Days on lot', open.days === null ? 'no date' : `${open.days}`],
+                ['Days on lot', open.days === null ? (open.state === 'in_repair' ? 'paused (repair start not set)' : 'no date') : `${open.days}${open.state === 'in_repair' ? ', paused' : ''}`],
                 ['Into car (Ty’s sheet)', open.totalIntoCar === null ? 'not on sheet' : usd(open.totalIntoCar)],
                 ['Asking', vehicleOf(open)?.price ? usd(vehicleOf(open)!.price!) : open.askingPrice !== null ? usd(open.askingPrice) : 'no price'],
                 ['State', open.state === 'in_repair' ? 'In repair' : vehicleOf(open)?.listing_status ?? 'not on site'],

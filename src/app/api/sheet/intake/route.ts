@@ -25,7 +25,7 @@ import { VEHICLE_OWNERS } from '@/lib/constants';
 const COLUMNS =
   'stock_number, year, make, model, vin, mileage, purchase_date, acquisition_source, ' +
   'title_on_hand, title_status, purchase_price, whats_needed, repair_cost_est, ' +
-  'extra_fees, sellers_fee, price, intake_notes, owner, sold_price, sold_date, sold_to';
+  'extra_fees, sellers_fee, price, intake_notes, owner, sold_price, sold_date, sold_to, listing_status';
 
 export async function POST(req: Request) {
   const user = await requireAdmin();
@@ -69,9 +69,11 @@ export async function POST(req: Request) {
     // The sheet shows the owner LABEL Ty reads, the database holds the value.
     // Mapped here, not in intake-sheet.ts, so that module has no app imports
     // and its self-check runs under bare node. An unknown value writes ''.
-    const vehicles = (data as unknown as IntakeVehicle[]).map((v) => ({
+    // listing_status becomes the repair marker in What's Needed (withRepair in intake-sheet.ts).
+    const vehicles = (data as unknown as (IntakeVehicle & { listing_status: string })[]).map(({ listing_status, ...v }) => ({
       ...v,
       owner: VEHICLE_OWNERS.find((o) => o.value === v.owner)?.label ?? null,
+      in_repair: listing_status === 'in_repair',
     }));
     const result = await syncIntakeRows(vehicles);
     // Home's money reads the sheet through a 5-minute cache; never serve it stale after a write.

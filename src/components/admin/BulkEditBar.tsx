@@ -8,6 +8,7 @@ import type { Vehicle } from '@/lib/types';
 import type { Notice } from './Notices';
 import { clearCacheByKey } from '@/app/admin/actions';
 import { NOT_SAVED } from '@/app/admin/inventory/price-io';
+import { writeToIntakeSheet } from '@/app/admin/inventory/vehicle-io';
 
 /**
  * The bar that appears when cars are selected on the inventory list.
@@ -86,10 +87,14 @@ export default function BulkEditBar({ selected, onClear, onDone, onFill }: Props
       .in('id', editable.map((v) => v.id))
       .select('id');
     const n = data?.length ?? 0;
+    // Cars leaving repair: the sheet's What's Needed loses its marker.
+    const outOfRepair = error ? [] : editable.filter((v) => v.listing_status === 'in_repair').map((v) => v.id);
+    const sheet = outOfRepair.length ? (await writeToIntakeSheet(outOfRepair)).lines : [];
     await finish([
       error ? { tone: 'fail', text: `Status not changed: ${error.message}` }
         : { tone: n === editable.length ? 'ok' : 'warn', text: `${n} of ${editable.length} car${editable.length === 1 ? '' : 's'} set to ${status === 'active' ? 'Active' : 'Hidden'}.${n < editable.length ? ` ${NOT_SAVED}` : ''}` },
       skippedLine ? { tone: 'warn', text: skippedLine } : null,
+      ...sheet,
     ]);
   };
 

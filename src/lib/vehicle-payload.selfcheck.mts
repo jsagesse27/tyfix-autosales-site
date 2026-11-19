@@ -13,14 +13,15 @@ const now = new Date('2026-11-13T15:00:00.000Z');
 const blank = toVehiclePayload({ ...emptyVehicleForm(), model: 'Civic', acquisition_source: '  ', sold_to: ' ' }, now);
 for (const k of [
   'trim', 'stock_number', 'vin', 'exterior_color', 'interior_color', 'engine', 'cylinders',
-  'condition_notes', 'purchase_date', 'acquisition_source',
+  'condition_notes', 'repair_since', 'purchase_date', 'acquisition_source',
   'purchase_price', 'extra_fees', 'sold_price', 'sold_date', 'sold_to',
 ] as const) {
   assert.equal(blank[k], null, `${k} should be null when blank`);
 }
 
-// The columns dropped by 20261118_02 are never sent: an old form would fail the save.
-for (const k of ['featured_label', 'inspection_status', 'history_report_url']) {
+// Never sent: the columns dropped by 20261118_02 (the save would fail), and repair_days,
+// which only the trigger writes (20261118_04).
+for (const k of ['featured_label', 'inspection_status', 'history_report_url', 'repair_days']) {
   assert.ok(!(k in blank), `${k} must not be in the payload`);
 }
 

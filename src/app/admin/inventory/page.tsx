@@ -13,6 +13,7 @@ import BulkEditBar from '@/components/admin/BulkEditBar';
 import PriceChangesBar from '@/components/admin/PriceChangesBar';
 import { pendingChanges, type PriceEdit } from '@/lib/bulk-price';
 import { savePrices, undoPrices } from './price-io';
+import { writeToIntakeSheet } from './vehicle-io';
 import Notices, { type Notice } from '@/components/admin/Notices';
 import { clearCacheByKey } from '../actions';
 import { needsListing } from '@/lib/listing';
@@ -134,14 +135,19 @@ export default function AdminInventoryPage() {
     loadVehicles();
   };
 
-  const updateStatus = async (id: string, status: string) => {
+  const updateStatus = async (v: Vehicle, status: string) => {
     // .select() so a write row security blocks (no error, zero rows) is caught too.
-    const { data, error } = await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', id).select('id');
+    const { data, error } = await supabase.from('vehicles').update({ listing_status: status, updated_at: new Date().toISOString() }).eq('id', v.id).select('id');
     if (error || !data?.length) {
       alert('Not saved. Reload and try again.');
       return;
     }
     await clearCacheByKey('vehicles');
+    // Into or out of repair: the sheet's What's Needed carries the marker, so it follows.
+    if (status === 'in_repair' || v.listing_status === 'in_repair') {
+      setLastBatch(null);
+      setSheetStatus((await writeToIntakeSheet([v.id])).lines);
+    }
     loadVehicles();
   };
 
@@ -152,7 +158,7 @@ export default function AdminInventoryPage() {
    * closing the prompt is the cancel.
    */
   const onStatusChange = (v: Vehicle, status: string) => {
-    if (status !== 'sold' || v.listing_status === 'sold') return updateStatus(v.id, status);
+    if (status !== 'sold' || v.listing_status === 'sold') return updateStatus(v, status);
     setSheetStatus([]);
     setLastBatch(null); // the card is about this sale now; Undo would revert prices
     setSoldPrice(v.sold_price ?? 0);
@@ -227,6 +233,7 @@ export default function AdminInventoryPage() {
     { id: 'active', label: 'Active' },
     { id: 'hidden', label: 'Hidden' },
     { id: 'sold', label: 'Sold' },
+    { id: 'in_repair', label: 'In repair' },
   ];
   const action = 'flex h-11 w-11 items-center justify-center rounded-[6px] text-lot-muted hover:bg-lot-ground hover:text-lot-ink';
 
@@ -387,6 +394,7 @@ export default function AdminInventoryPage() {
                       >
                         <option value="active">Active</option>
                         <option value="hidden">Hidden</option>
+                        <option value="in_repair">In repair</option>
                         <option value="sold">Sold</option>
                       </select>
                     </td>
@@ -467,7 +475,7 @@ export default function AdminInventoryPage() {
                 {markingSold ? 'Writing to the sheet...' : 'Yes, mark it sold on the sheet'}
               </button>
               <button
-                onClick={() => { updateStatus(soldPrompt.id, 'sold'); setSoldPrompt(null); }}
+                onClick={() => { updateStatus(soldPrompt, 'sold'); setSoldPrompt(null); }}
                 disabled={markingSold}
                 className="btn-admin-outline justify-center"
               >

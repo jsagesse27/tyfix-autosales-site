@@ -16,6 +16,33 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'nov-18-2026-in-repair',
+    date: 'November 18, 2026',
+    target: 'Executive Leadership',
+    title: 'Cars in Repair Stop the Clock',
+    summary: 'A car can now be marked In repair. While it is, its days on the lot stop counting, so it does not turn red on Home or trigger aging alerts.',
+    sections: [
+      {
+        title: '1. The In Repair Status',
+        items: [
+          {
+            action: 'Pick In repair from the status dropdown on the Cars list or on a car\'s edit page. The edit page asks when the repair started; it fills in today, and you can change it.',
+            explanation: 'The car is not shown on the website while it is in repair. The Cars list has an In repair filter to find them.'
+          },
+          {
+            action: 'Days in repair do not count toward days on the lot. Move the car back to Hidden or Active and the count picks up where it stopped.',
+            explanation: 'Home\'s Lot Line, the 30/45/60-day alerts and the Monday brief all use the paused count.'
+          },
+          {
+            action: 'Your sheet follows: In repair puts "IN REPAIR" at the front of the What\'s Needed cell, and taking the car out of repair removes it. Any note after it stays.',
+            explanation: 'Mark repairs in the admin, not by typing on the sheet. Saving a car in the admin that is not marked In repair takes a hand-typed "IN REPAIR" back off.'
+          }
+        ]
+      }
+    ],
+    conclusion: null
+  },
+  {
     id: 'nov-18-2026-prices',
     date: 'November 18, 2026',
     target: 'Executive Leadership',

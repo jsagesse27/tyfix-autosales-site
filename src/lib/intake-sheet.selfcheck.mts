@@ -14,6 +14,7 @@ import {
   buildFormulaCells,
   buildIntakeRow,
   buildUpdateCells,
+  withRepair,
   checkLink,
   columnLetter,
   firstRowOf,
@@ -253,6 +254,29 @@ for (const i of [col.totalIntoCar, col.profit, col.daysInInventory]) {
 // Nothing to do when everything matches — the caller reports "already matched".
 const matched = buildIntakeRow(later, '143', col, HEADER.length);
 assert.deepEqual(buildUpdateCells(later, matched, col, HEADER.length), []);
+
+// The repair marker: on, kept, stripped, and the one blank an update may write.
+assert.equal(withRepair('', true), 'IN REPAIR');
+assert.equal(withRepair('trans', true), 'IN REPAIR, trans');
+assert.equal(withRepair('In repair, trans', true), 'In repair, trans', 'already marked: left as Ty typed it');
+assert.equal(withRepair('In repair, trans', false), 'trans');
+assert.equal(withRepair('IN REPAIR', false), '');
+assert.equal(withRepair('brakes', false), 'brakes', 'no marker, nothing to strip');
+const repairRow = [...existing];
+repairRow[col.whatsNeeded] = 'In repair, trans';
+const out = buildUpdateCells({ ...car, purchase_date: '2026-09-07', whats_needed: null, in_repair: false }, repairRow, col, HEADER.length);
+assert.equal(out.find((c) => c.column === col.whatsNeeded)?.value, 'trans', 'leaving repair keeps the note');
+const goIn = buildUpdateCells({ ...car, purchase_date: '2026-09-07', whats_needed: null, in_repair: true }, existing, col, HEADER.length);
+assert.equal(goIn.find((c) => c.column === col.whatsNeeded)?.value, 'IN REPAIR');
+const onlyMarker = [...existing];
+onlyMarker[col.whatsNeeded] = 'IN REPAIR';
+assert.equal(
+  buildUpdateCells({ ...car, purchase_date: '2026-09-07', whats_needed: null, in_repair: false }, onlyMarker, col, HEADER.length)
+    .find((c) => c.column === col.whatsNeeded)?.value, '',
+  'the one cell an update may blank',
+);
+assert.ok(!buildUpdateCells({ ...car, purchase_date: '2026-09-07', whats_needed: null, in_repair: true }, repairRow, col, HEADER.length)
+  .some((c) => c.column === col.whatsNeeded), 'already in repair on the sheet: nothing written');
 
 // ============================================================
 // Where the append landed.

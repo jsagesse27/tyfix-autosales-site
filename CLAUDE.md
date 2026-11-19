@@ -113,7 +113,7 @@ The car screens are three routes: `inventory/[id]` (edit), `inventory/new` (Buy)
   `revert_price_changes()` (migration `20261118_03`, `SECURITY INVOKER`, signed-in only): it
   reverts only cars still at the new price and deletes both history rows (the change and the
   revert the trigger writes) in one transaction, then re-syncs the sheet.
-  **Status** is Active or Hidden only. Price and status skip sold cars and name them. (The
+  **Status** is Active or Hidden only (bulk); a car leaving **In repair** that way re-syncs its sheet row. Price and status skip sold cars and name them. (The
   **Label** action went with `featured_label`, 2026-11-18.) Every action clears the `vehicles` cache. The price
   math, `pendingChanges()` and `bigJump()` live in `src/lib/bulk-price.ts`; run `npm run check:bulk-price` after touching it.
 - **Dynamic labels (2026-11-18).** Nobody picks a label: `getCachedVehicles()` attaches
@@ -137,6 +137,22 @@ The car screens are three routes: `inventory/[id]` (edit), `inventory/new` (Buy)
   empty lot (audit #2).
   Migration `20261118_01` before the deploy; `20261118_02` (drops `featured_label`,
   `inspection_status`, `history_report_url`) only **after** it is live.
+- **In repair (2026-11-18, migration `20261118_04`).** A fourth `listing_status`, `in_repair`,
+  offered on the edit page, the list dropdown, the list filters and Batch Add; never public.
+  **The lot clock pauses:** `vehicles.repair_since` (the current repair's start, New York date,
+  set on the edit page, default today) and `repair_days` (finished repair days) are kept by the
+  `vehicles_track_listing` trigger on every write path: leaving repair banks the days and clears
+  the start, and the save payload never sends `repair_days`. `ledger.ts` joins both onto the
+  sheet's cars by stock number, and `daysOnLot()` subtracts them, so Lot Line, the aging alerts,
+  the floor rule and the brief all skip repair time. A car in repair on the sheet with no start
+  in the admin (no stock number, like the Infiniti Q50 bought 2026-03-13) has no count: Lot Line says "paused". The
+  sheet's sold "days in inventory" formula and JOVIS's average days held stay raw purchase to
+  sale. **The sheet follows the status:** `/api/sheet/intake` reads `listing_status` and
+  `withRepair()` in `intake-sheet.ts` writes `IN REPAIR` at the front of What's Needed (kept as
+  typed if already there, any note after it kept) or strips it when the car leaves repair. That
+  strip is the one place an update may blank a cell. The list dropdown and bulk Status call the
+  sheet sync for any change into or out of repair. Mark repairs in the admin, not on the sheet:
+  an admin save of a car that is not `in_repair` strips a marker Ty typed by hand.
 - Design reference for the **public site**: `design-system/tyfix-auto-sales/MASTER.md`. The **admin**
   has its own look, Lot Line (below); `MASTER.md`'s blue primary was never shipped.
 

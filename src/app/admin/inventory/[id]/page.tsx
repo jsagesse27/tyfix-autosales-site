@@ -12,6 +12,7 @@ import {
   DRIVETRAINS, CYLINDERS, EXTERIOR_COLORS, INTERIOR_COLORS,
   DOORS, LISTING_STATUSES,
 } from '@/lib/constants';
+import { nyDateKey } from '@/lib/ny-time';
 import { emptyVehicleForm, vehicleFormFrom, legacyLine, toVehiclePayload } from '@/lib/vehicle-payload';
 import VinScannerButton from '@/components/admin/VinScannerButton';
 import VinOverrideModal from '@/components/admin/VinOverrideModal';
@@ -330,9 +331,26 @@ export default function EditVehiclePage() {
           <SelectField
             label="Listing Status"
             value={form.listing_status}
-            onChange={(v) => u('listing_status', v)}
+            onChange={(v) => {
+              u('listing_status', v);
+              // Entering repair starts today unless changed below; leaving it clears the start.
+              u('repair_since', v === 'in_repair' ? form.repair_since || nyDateKey(new Date()) : '');
+            }}
             options={LISTING_STATUSES.map(s => ({ value: s.value, label: s.label }))}
           />
+          {form.listing_status === 'in_repair' && (
+            <div>
+              <label className="lot-label mb-1 block">In repair since</label>
+              <input
+                type="date"
+                className="input-field"
+                value={form.repair_since}
+                max={nyDateKey(new Date())}
+                onChange={(e) => u('repair_since', e.target.value)}
+              />
+              <p className="mt-1 text-xs text-lot-muted">These days don&apos;t count toward days on the lot.</p>
+            </div>
+          )}
         </div>
         <div className="mt-4">
           <label className="lot-label mb-1 block">Condition Notes</label>
