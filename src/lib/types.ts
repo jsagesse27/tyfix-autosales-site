@@ -25,10 +25,8 @@ export interface Vehicle {
   cylinders: string | null;
   doors: number;
   condition_notes: string | null;
-  inspection_status: 'pass' | 'fail' | null;
-  history_report_url: string | null;
   listing_status: 'active' | 'sold' | 'hidden';
-  featured_label: string | null;
+  listed_at: string | null; // first time the car went Active, set by a trigger
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -51,6 +49,18 @@ export interface Vehicle {
   sold_to: string | null;
   // Joined
   photos?: VehiclePhoto[];
+  price_history?: PricePoint[];
+  // Computed on the public read (src/lib/vehicle-labels.ts), never stored.
+  labels?: VehicleLabel[];
+}
+
+export type VehicleLabel = 'Just Arrived' | 'Price Reduced' | 'Best Deal' | 'Low Miles' | 'Featured';
+
+/** One row of vehicle_price_history. */
+export interface PricePoint {
+  old_price: number;
+  new_price: number;
+  changed_at: string;
 }
 
 export interface VehiclePhoto {

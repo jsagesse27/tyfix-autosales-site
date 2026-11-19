@@ -3,10 +3,12 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Gauge, Settings2, ChevronRight, ShieldCheck } from 'lucide-react';
+import { Gauge, Settings2, ChevronRight } from 'lucide-react';
 import type { Vehicle } from '@/lib/types';
 import { formatPrice, formatMileage, getHeroPhoto, getOptimizedImageUrl } from '@/lib/utils';
 import { getVehicleUrl } from '@/lib/slug';
+import { priceDrop } from '@/lib/vehicle-labels';
+import VehicleLabels from './VehicleLabels';
 
 export default function VehicleCard({ 
   vehicle, 
@@ -32,6 +34,7 @@ export default function VehicleCard({
     return () => clearInterval(timer);
   }, [autoCarousel, interval, photos.length]);
 
+  const drop = vehicle.labels?.includes('Price Reduced') ? priceDrop(vehicle.price, vehicle.price_history) : null;
   const displayPhoto = photos.length > 0 ? getOptimizedImageUrl(photos[currentIdx].public_url) : '/placeholder-car.jpg';
 
   return (
@@ -51,17 +54,20 @@ export default function VehicleCard({
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
         {/* Top badges */}
-        <div className="absolute top-3 left-3 flex gap-2">
-          {vehicle.featured_label && (
-            <span className="badge badge-featured text-[10px]">{vehicle.featured_label}</span>
-          )}
+        <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-1.5">
+          <VehicleLabels labels={vehicle.labels} />
           <span className="bg-black/60 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
             {vehicle.year}
           </span>
         </div>
 
         {/* Price badge (glassmorphism) */}
-        <div className="absolute bottom-3 right-3">
+        <div className="absolute bottom-3 right-3 flex items-center gap-2">
+          {drop && (
+            <span className="bg-black/60 backdrop-blur-sm text-white/80 text-sm font-bold px-2 py-1 rounded-lg line-through">
+              {formatPrice(drop.was)}
+            </span>
+          )}
           <span className="bg-primary/90 backdrop-blur-sm text-white text-lg font-black px-3 py-1.5 rounded-xl shadow-lg">
             {formatPrice(vehicle.price)}
           </span>
@@ -101,12 +107,6 @@ export default function VehicleCard({
           <span className="text-primary font-bold text-sm flex items-center gap-1 group-hover:gap-2 transition-all duration-200">
             View Details <ChevronRight size={16} />
           </span>
-          {vehicle.inspection_status === 'pass' && (
-            <span className="flex items-center gap-1 text-emerald-600 text-xs font-bold">
-              <ShieldCheck size={13} strokeWidth={2.5} />
-              Inspected
-            </span>
-          )}
         </div>
       </div>
     </Link>

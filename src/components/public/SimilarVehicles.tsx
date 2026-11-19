@@ -1,6 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
+import { getCachedVehicles } from '@/lib/cache';
 import VehicleCard from '@/components/public/VehicleCard';
-import type { Vehicle } from '@/lib/types';
 
 interface SimilarVehiclesProps {
   currentVehicleId: string;
@@ -11,7 +10,8 @@ interface SimilarVehiclesProps {
 
 /**
  * "Similar Vehicles You Might Like" section for VDPs.
- * Fetches 4 vehicles matching body type + similar price, or same make.
+ * Up to 4 cars: body type + price within $500 first, then same make, then any.
+ * Picked from the cached lot so the cards carry their labels.
  */
 export default async function SimilarVehicles({
   currentVehicleId,
@@ -19,57 +19,12 @@ export default async function SimilarVehicles({
   price,
   make,
 }: SimilarVehiclesProps) {
-  const supabase = await createClient();
-
-  // Try body type + price range first (±$500)
-  const { data: byTypeAndPrice } = await supabase
-    .from('vehicles')
-    .select('*, photos:vehicle_photos(*)')
-    .eq('listing_status', 'active')
-    .eq('body_type', bodyType)
-    .neq('id', currentVehicleId)
-    .gte('price', price - 500)
-    .lte('price', price + 500)
-    .order('sort_order')
-    .limit(4);
-
-  let vehicles = (byTypeAndPrice as Vehicle[]) || [];
-
-  // If not enough results, try same make
-  if (vehicles.length < 3) {
-    const { data: byMake } = await supabase
-      .from('vehicles')
-      .select('*, photos:vehicle_photos(*)')
-      .eq('listing_status', 'active')
-      .eq('make', make)
-      .neq('id', currentVehicleId)
-      .order('sort_order')
-      .limit(4);
-
-    const makeVehicles = (byMake as Vehicle[]) || [];
-    // Merge, deduplicate
-    const ids = new Set(vehicles.map((v) => v.id));
-    for (const v of makeVehicles) {
-      if (!ids.has(v.id) && vehicles.length < 4) {
-        vehicles.push(v);
-        ids.add(v.id);
-      }
-    }
-  }
-
-  // If still not enough, get any active vehicles
-  if (vehicles.length < 3) {
-    const existingIds = vehicles.map((v) => v.id);
-    const { data: any } = await supabase
-      .from('vehicles')
-      .select('*, photos:vehicle_photos(*)')
-      .eq('listing_status', 'active')
-      .not('id', 'in', `(${[currentVehicleId, ...existingIds].join(',')})`)
-      .order('sort_order')
-      .limit(4 - vehicles.length);
-
-    vehicles = [...vehicles, ...((any as Vehicle[]) || [])];
-  }
+  const others = (await getCachedVehicles()).filter((v) => v.id !== currentVehicleId);
+  const vehicles = [
+    ...others.filter((v) => v.body_type === bodyType && Math.abs(v.price - price) <= 500),
+    ...others.filter((v) => v.make === make),
+    ...others,
+  ].filter((v, i, all) => all.findIndex((w) => w.id === v.id) === i);
 
   if (vehicles.length === 0) return null;
 

@@ -40,7 +40,7 @@ export const dealershipTools = {
 
       let query = supabase
         .from('vehicles')
-        .select('id, year, make, model, trim, mileage, price, body_type, transmission, exterior_color, condition_notes, featured_label, photos:vehicle_photos(public_url, sort_order)')
+        .select('id, year, make, model, trim, mileage, price, body_type, transmission, exterior_color, condition_notes, photos:vehicle_photos(public_url, sort_order)')
         .eq('listing_status', 'active')
         .order('sort_order', { ascending: true })
         .limit(8);
@@ -80,7 +80,6 @@ export const dealershipTools = {
         transmission: v.transmission,
         color: v.exterior_color,
         condition: v.condition_notes,
-        featured: v.featured_label,
         photo_url: v.photos && (v.photos as Photo[]).length > 0
           ? getOptimizedImageUrl((v.photos as Photo[]).sort((a, b) => a.sort_order - b.sort_order)[0].public_url)
           : null,

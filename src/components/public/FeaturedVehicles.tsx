@@ -12,8 +12,9 @@ interface FeaturedVehiclesProps {
 }
 
 export default function FeaturedVehicles({ vehicles, settings }: FeaturedVehiclesProps) {
-  const featured = vehicles.filter((v) => v.featured_label);
-  const display = featured.length > 0 ? featured.slice(0, 6) : vehicles.slice(0, 6);
+  // Featured cars first (at most 3, src/lib/vehicle-labels.ts), the rest of the lot after.
+  const featured = vehicles.filter((v) => v.labels?.includes('Featured'));
+  const display = [...featured, ...vehicles.filter((v) => !featured.includes(v))].slice(0, 6);
   const headingRef = useReveal();
   const gridRef = useStaggerReveal(0.05);
 

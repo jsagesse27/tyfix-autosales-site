@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { FEATURED_LABELS } from '@/lib/constants';
 import { formatPrice } from '@/lib/utils';
 import { applyPriceChange, type PriceChange } from '@/lib/bulk-price';
 import type { Vehicle } from '@/lib/types';
@@ -13,7 +12,7 @@ import { clearCacheByKey } from '@/app/admin/actions';
 /**
  * The bar that appears when cars are selected on the inventory list.
  *
- * Three jobs: price, status, label. Sold cars are skipped by price and status
+ * Two jobs: price and status (labels are automatic, src/lib/vehicle-labels.ts). Sold cars are skipped by price and status
  * and named as skipped: a sale needs its own price per car and has its own
  * prompt, and flipping a sold car back to Active would list a car that is gone.
  *
@@ -23,7 +22,7 @@ import { clearCacheByKey } from '@/app/admin/actions';
  * call, because the route has nothing to key their row on.
  */
 
-type Panel = 'price' | 'status' | 'label' | null;
+type Panel = 'price' | 'status' | null;
 
 const PRICE_MODES: { value: string; label: string; kind: PriceChange['kind']; sign: 1 | -1 }[] = [
   { value: 'set', label: 'Set to $', kind: 'set', sign: 1 },
@@ -49,7 +48,6 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
   const [panel, setPanel] = useState<Panel>(null);
   const [mode, setMode] = useState('down$');
   const [amount, setAmount] = useState('');
-  const [label, setLabel] = useState('');
   const [working, setWorking] = useState(false);
 
   const sold = selected.filter((v) => v.listing_status === 'sold');
@@ -134,19 +132,6 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
     ]);
   };
 
-  const applyLabel = async () => {
-    setWorking(true);
-    const { data, error } = await supabase.from('vehicles')
-      .update({ featured_label: label || null, updated_at: new Date().toISOString() })
-      .in('id', selected.map((v) => v.id))
-      .select('id');
-    const n = data?.length ?? 0;
-    await finish([
-      error ? { tone: 'fail', text: `Label not changed: ${error.message}` }
-        : { tone: n === selected.length ? 'ok' : 'warn', text: `${label ? `Label "${label}"` : 'Label removed'} on ${n} of ${selected.length} car${selected.length === 1 ? '' : 's'}.${n < selected.length ? ` ${NOT_SAVED}` : ''}` },
-    ]);
-  };
-
   const tab = (p: Exclude<Panel, null>, text: string) => (
     <button
       type="button"
@@ -214,20 +199,10 @@ export default function BulkEditBar({ selected, onClear, onDone }: Props) {
           </div>
         )}
 
-        {panel === 'label' && (
-          <div className="flex gap-2">
-            <select className="input-field text-sm" value={label} onChange={(e) => setLabel(e.target.value)}>
-              {FEATURED_LABELS.map((l) => <option key={l} value={l}>{l || 'No label'}</option>)}
-            </select>
-            <button type="button" disabled={working} onClick={applyLabel} className="btn-admin whitespace-nowrap">Apply</button>
-          </div>
-        )}
-
         <div className="flex items-center gap-2 flex-wrap">
           <span className="tabular text-sm font-bold mr-auto">{selected.length} selected</span>
           {tab('price', 'Price')}
           {tab('status', 'Status')}
-          {tab('label', 'Label')}
           <button type="button" onClick={onClear} disabled={working} className="flex h-11 w-11 items-center justify-center text-lot-muted hover:text-lot-ink" title="Clear selection" aria-label="Clear selection">
             <X size={18} />
           </button>
