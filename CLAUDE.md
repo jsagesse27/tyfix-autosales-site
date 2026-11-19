@@ -104,9 +104,26 @@ The car screens are three routes: `inventory/[id]` (edit), `inventory/new` (Buy)
   dollars or percent, preview of every before → after) saves one update per car, then posts the
   changed cars that have a stock number to `/api/sheet/intake`, so the sheet's Asking Price
   follows; a stock number not yet on the sheet gets appended, exactly as a single-car save does.
-  **Status** is Active or Hidden only. Price and status skip sold cars and name them. **Label**
-  sets `featured_label` on every selected car. Every action clears the `vehicles` cache. The price
+  **Status** is Active or Hidden only. Price and status skip sold cars and name them. (The
+  **Label** action went with `featured_label`, 2026-11-18.) Every action clears the `vehicles` cache. The price
   math lives in `src/lib/bulk-price.ts`; run `npm run check:bulk-price` after touching it.
+- **Dynamic labels (2026-11-18).** Nobody picks a label: `getCachedVehicles()` attaches
+  `labels` to every active car through the pure `src/lib/vehicle-labels.ts` (`check:labels`),
+  and `getCachedVehicleBySlug()` reads from that lot so the car page and the cards agree
+  (Featured needs the whole lot). **Just Arrived** = 4 days from `listed_at`. **Price Reduced** =
+  the latest `vehicle_price_history` row is a drop to today's price; the card crosses out the
+  last price and the car page shows Price History (this drop, total from the highest price).
+  **Low Miles** = under 10k per year of age, capped at 130k (90k when the year is unreadable;
+  mileage 0 means not entered, never low). **Best Deal** is decided in SQL by
+  `best_deal_vehicle_ids()`: at least 15% under the median `sold_price` of sold cars within 2
+  model years and 30k miles, with 3+ comparables; it returns ids only, because the public
+  can't read sold cars. **Featured** = top 3 with 5+ photos and at least one of Best Deal, Low
+  Miles, Price Reduced, ranked in that order, then newer year; the homepage section shows them
+  first. The trigger `vehicles_track_listing` stamps `listed_at` the first time a car is Active
+  and logs price changes once a car has been listed and is not sold, so every write path (edit
+  page, bulk price, list dropdown) is covered. `SimilarVehicles` now filters the cached lot.
+  Migration `20261118_01` before the deploy; `20261118_02` (drops `featured_label`,
+  `inspection_status`, `history_report_url`) only **after** it is live.
 - Design reference for the **public site**: `design-system/tyfix-auto-sales/MASTER.md`. The **admin**
   has its own look, Lot Line (below); `MASTER.md`'s blue primary was never shipped.
 

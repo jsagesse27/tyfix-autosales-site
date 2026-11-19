@@ -9,10 +9,12 @@ import VehicleGallery from '@/components/public/VehicleGallery';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import SimilarVehicles from '@/components/public/SimilarVehicles';
 import { CarSchema } from '@/components/seo/JsonLd';
-import { ArrowLeft, Phone, MessageCircle, ShieldCheck, ExternalLink, Zap, Palette, Settings2, Gauge, Calendar, Share2, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Phone, MessageCircle, Zap, Palette, Settings2, Gauge, Calendar, Share2, Copy, Check } from 'lucide-react';
 import { getCachedVehicleBySlug, getCachedSettings, getCachedContent } from '@/lib/cache';
 import { formatPrice, formatMileage, getOptimizedImageUrl } from '@/lib/utils';
 import { getSafetyRating } from '@/lib/vpic';
+import { priceDrop } from '@/lib/vehicle-labels';
+import VehicleLabels from '@/components/public/VehicleLabels';
 import type { Metadata } from 'next';
 
 export const revalidate = 600; // ISR: 10 minutes
@@ -72,6 +74,16 @@ export default async function VehicleDetailPage({ params }: PageProps) {
   const phone = settings?.phone_number || '';
 
   const photos = vehicle.photos?.sort((a, b) => a.sort_order - b.sort_order) || [];
+  const drop = vehicle.labels?.includes('Price Reduced') ? priceDrop(vehicle.price, vehicle.price_history) : null;
+  const history = [...(vehicle.price_history ?? [])].sort((a, b) => b.changed_at.localeCompare(a.changed_at));
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' });
+  const priceBlock = (size: string) => (
+    <div>
+      {drop && <p className="text-sm text-gray-400 line-through">{formatPrice(drop.was)}</p>}
+      <p className={`${size} font-black text-primary`}>{formatPrice(vehicle.price)}</p>
+      {drop && <p className="text-sm font-bold text-red-700">{formatPrice(drop.last)} off</p>}
+    </div>
+  );
   const vehicleTitle = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
   const fullTitle = `${vehicleTitle}${vehicle.trim ? ` ${vehicle.trim}` : ''}`;
   const smsBody = encodeURIComponent(`Hi, I'm interested in the ${vehicleTitle} (Stock #${vehicle.stock_number || 'N/A'}). Is it still available?`);
@@ -115,17 +127,15 @@ export default async function VehicleDetailPage({ params }: PageProps) {
               <div className="lg:hidden mt-6 mb-8">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    {vehicle.featured_label && (
-                      <span className="badge badge-featured mb-2 inline-block">{vehicle.featured_label}</span>
+                    {!!vehicle.labels?.length && (
+                      <div className="mb-2 flex flex-wrap gap-1.5"><VehicleLabels labels={vehicle.labels} /></div>
                     )}
                     <h1 className="text-3xl font-black text-gray-900">
                       {vehicleTitle} for Sale in Brooklyn
                     </h1>
                     {vehicle.trim && <p className="text-gray-400 text-lg">{vehicle.trim}</p>}
                   </div>
-                  <div className="text-right">
-                    <p className="text-3xl font-black text-primary">{formatPrice(vehicle.price)}</p>
-                  </div>
+                  <div className="text-right">{priceBlock('text-3xl')}</div>
                 </div>
               </div>
 
@@ -161,37 +171,39 @@ export default async function VehicleDetailPage({ params }: PageProps) {
                 </div>
               )}
 
-              {/* Inspection + History + Safety Ratings */}
-              <div className="mt-8 flex flex-wrap gap-4">
-                {safetyRating && !isNaN(parseInt(safetyRating.overall)) && (
+              {/* Safety Rating */}
+              {safetyRating && !isNaN(parseInt(safetyRating.overall)) && (
+                <div className="mt-8 flex flex-wrap gap-4">
                   <div className="flex items-center gap-2 px-4 py-2 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-full font-bold text-sm">
                     ⭐ NHTSA {safetyRating.overall}-Star Safety
                   </div>
-                )}
-                {vehicle.inspection_status === 'pass' && (
-                  <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 rounded-full font-bold text-sm">
-                    <ShieldCheck size={18} />
-                    25-Point Inspection: PASSED
-                  </div>
-                )}
-                {vehicle.inspection_status === 'fail' && (
-                  <div className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 rounded-full font-bold text-sm">
-                    <ShieldCheck size={18} />
-                    Inspection: Needs Work
-                  </div>
-                )}
-                {vehicle.history_report_url && (
-                  <a
-                    href={vehicle.history_report_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-full font-bold text-sm hover:bg-blue-100 transition-colors"
-                  >
-                    <ExternalLink size={18} />
-                    View Vehicle History
-                  </a>
-                )}
-              </div>
+                </div>
+              )}
+
+              {/* Price History: shown while the car carries Price Reduced */}
+              {drop && (
+                <div className="mt-8">
+                  <h2 className="text-xl font-bold text-gray-900 mb-3">Price History</h2>
+                  <p className="text-gray-600 mb-4">
+                    Now {formatPrice(vehicle.price)}: {formatPrice(drop.last)} off the last price,
+                    {' '}{formatPrice(drop.total)} off in total from {formatPrice(drop.from)}.
+                  </p>
+                  <ul className="divide-y divide-gray-100 rounded-xl bg-gray-50 text-sm">
+                    {history.map((h) => (
+                      <li key={h.changed_at} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <span className="text-gray-500">{day(h.changed_at)}</span>
+                        <span className="text-gray-900">
+                          <span className="text-gray-400 line-through">{formatPrice(h.old_price)}</span>
+                          {' → '}<span className="font-bold">{formatPrice(h.new_price)}</span>
+                        </span>
+                        <span className={`font-bold ${h.new_price < h.old_price ? 'text-red-700' : 'text-gray-500'}`}>
+                          {h.new_price < h.old_price ? '−' : '+'}{formatPrice(Math.abs(h.new_price - h.old_price))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Similar Vehicles */}
               <SimilarVehicles
@@ -207,15 +219,15 @@ export default async function VehicleDetailPage({ params }: PageProps) {
               <div className="sticky top-24 space-y-6">
                 {/* Price Card (desktop) */}
                 <div className="hidden lg:block admin-card">
-                  {vehicle.featured_label && (
-                    <span className="badge badge-featured mb-3 inline-block">{vehicle.featured_label}</span>
+                  {!!vehicle.labels?.length && (
+                    <div className="mb-3 flex flex-wrap gap-1.5"><VehicleLabels labels={vehicle.labels} /></div>
                   )}
                   <h1 className="text-2xl font-black text-gray-900 mb-1">
                     {vehicleTitle} for Sale in Brooklyn
                   </h1>
                   {vehicle.trim && <p className="text-gray-400 mb-4">{vehicle.trim}</p>}
 
-                  <p className="text-3xl font-black text-primary mb-4">{formatPrice(vehicle.price)}</p>
+                  <div className="mb-4">{priceBlock('text-3xl')}</div>
 
                   {settings?.show_price_tagline && (
                     <p className="text-xs text-primary font-bold mb-4">{settings.price_tagline_text}</p>

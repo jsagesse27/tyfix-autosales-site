@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { createPublicClient } from '@/lib/supabase/public';
+import { assignLabels } from '@/lib/vehicle-labels';
 import type { Vehicle, Testimonial, SiteSettings, SiteContent, HomepageSection, BlogPost } from '@/lib/types';
 
 /**
@@ -13,36 +14,33 @@ import type { Vehicle, Testimonial, SiteSettings, SiteContent, HomepageSection, 
  * Tags allow on-demand revalidation from the admin dashboard later.
  */
 
-// ── Active vehicle inventory (with photos) ────────────────────────
+// ── Active vehicle inventory (with photos, price history and labels) ──
 export const getCachedVehicles = unstable_cache(
   async () => {
     const supabase = createPublicClient();
-    const { data } = await supabase
-      .from('vehicles')
-      .select('*, photos:vehicle_photos(*)')
-      .eq('listing_status', 'active')
-      .order('sort_order');
-    return (data as Vehicle[]) || [];
+    const [{ data }, { data: deals }] = await Promise.all([
+      supabase
+        .from('vehicles')
+        .select('*, photos:vehicle_photos(*), price_history:vehicle_price_history(old_price, new_price, changed_at)')
+        .eq('listing_status', 'active')
+        .order('sort_order'),
+      // A failed call only costs the Best Deal label, never the inventory.
+      supabase.rpc('best_deal_vehicle_ids'),
+    ]);
+    const cars = (data as Vehicle[]) || [];
+    const bestDeals = new Set(((deals as { vehicle_id: string }[]) || []).map((d) => d.vehicle_id));
+    const labels = assignLabels(cars, bestDeals, new Date());
+    return cars.map((v) => ({ ...v, labels: labels.get(v.id) ?? [] }));
   },
   ['vehicles-active'],
   { revalidate: 300, tags: ['vehicles'] } // 5 minutes
 );
 
 // ── Single vehicle by slug ────────────────────────────────────────
-export const getCachedVehicleBySlug = (slug: string) =>
-  unstable_cache(
-    async () => {
-      const supabase = createPublicClient();
-      const { data } = await supabase
-        .from('vehicles')
-        .select('*, photos:vehicle_photos(*)')
-        .eq('slug', slug)
-        .single();
-      return (data as Vehicle) || null;
-    },
-    [`vehicle-${slug}`],
-    { revalidate: 600, tags: ['vehicles'] } // 10 minutes
-  )();
+// Read from the lot so its labels match the cards (Featured needs every car).
+// The public can only read active cars, so the old single-row read found no more.
+export const getCachedVehicleBySlug = async (slug: string) =>
+  (await getCachedVehicles()).find((v) => v.slug === slug) ?? null;
 
 // ── Site settings ─────────────────────────────────────────────────
 export const getCachedSettings = unstable_cache(

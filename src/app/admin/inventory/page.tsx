@@ -254,7 +254,6 @@ export default function AdminInventoryPage() {
                   <th className="lot-label p-3">Price</th>
                   <th className="lot-label p-3">Mileage</th>
                   <th className="lot-label p-3">Status</th>
-                  <th className="lot-label p-3">Label</th>
                   <th className="lot-label p-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -303,14 +302,6 @@ export default function AdminInventoryPage() {
                         <option value="hidden">Hidden</option>
                         <option value="sold">Sold</option>
                       </select>
-                    </td>
-                    <td className="flex md:table-cell items-center justify-between p-1 md:p-3">
-                      <span className="md:hidden lot-label">Label</span>
-                      {v.featured_label ? (
-                        <span className="badge badge-featured">{v.featured_label}</span>
-                      ) : (
-                        <span className="text-lot-muted">—</span>
-                      )}
                     </td>
                     <td className="flex md:table-cell items-center justify-between md:justify-end p-1 md:p-3 border-t border-lot-hair md:border-0 mt-3 md:mt-0 pt-3 md:pt-3">
                       <span className="md:hidden lot-label">Actions</span>

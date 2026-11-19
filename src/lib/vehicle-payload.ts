@@ -11,8 +11,7 @@ export type VehicleForm = {
   stock_number: string; vin: string; body_type: string; exterior_color: string; interior_color: string;
   transmission: string; engine: string; fuel_type: string; drivetrain: string;
   cylinders: string; doors: number; condition_notes: string;
-  inspection_status: string | null; history_report_url: string;
-  listing_status: string; featured_label: string;
+  listing_status: string;
   sort_order: number;
   // Acquisition. Only what the trimmed purchase card shows. Old title,
   // notes, repair and seller's-fee values live in `legacyLine` instead, so the
@@ -29,8 +28,7 @@ export const emptyVehicleForm = (): VehicleForm => ({
   stock_number: '', vin: '', body_type: 'Sedan', exterior_color: '', interior_color: '',
   transmission: 'Automatic', engine: '', fuel_type: 'Gasoline', drivetrain: 'FWD',
   cylinders: '', doors: 4, condition_notes: '',
-  inspection_status: 'pass', history_report_url: '',
-  listing_status: 'active', featured_label: '',
+  listing_status: 'active',
   sort_order: 0,
   purchase_date: '', acquisition_source: '', purchase_price: 0,
   extra_fees: 0,
@@ -49,8 +47,7 @@ export function vehicleFormFrom(v: Vehicle): VehicleForm {
     engine: v.engine || '', fuel_type: v.fuel_type || 'Gasoline',
     drivetrain: v.drivetrain || 'FWD', cylinders: v.cylinders || '', doors: v.doors || 4,
     condition_notes: v.condition_notes || '',
-    inspection_status: v.inspection_status, history_report_url: v.history_report_url || '',
-    listing_status: v.listing_status, featured_label: v.featured_label || '',
+    listing_status: v.listing_status,
     sort_order: v.sort_order,
     purchase_date: v.purchase_date || '',
     acquisition_source: v.acquisition_source || '',
@@ -90,8 +87,6 @@ export function toVehiclePayload(form: VehicleForm, now: Date) {
     engine: form.engine || null,
     cylinders: form.cylinders || null,
     condition_notes: form.condition_notes || null,
-    history_report_url: form.history_report_url || null,
-    featured_label: form.featured_label || null,
     // Acquisition. Empty is null, not zero — "no repairs" and "nobody has
     // priced the repairs yet" are different answers and the sheet shows both.
     purchase_date: form.purchase_date || null,

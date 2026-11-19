@@ -16,6 +16,50 @@ export type ChangelogItem = {
 
 export const changelogs: ChangelogItem[] = [
   {
+    id: 'nov-18-2026',
+    date: 'November 18, 2026',
+    target: 'Executive Leadership',
+    title: 'Labels That Set Themselves',
+    summary: 'Cars on the site now get their labels automatically, and a car can carry more than one. You no longer pick a label by hand.',
+    sections: [
+      {
+        title: '1. The Five Labels',
+        items: [
+          {
+            action: 'Just Arrived: the first 4 days after a car goes Active.',
+            explanation: 'Hiding a car and listing it again does not restart the 4 days.'
+          },
+          {
+            action: 'Price Reduced: when you lower the price of a listed car. The old price shows crossed out, and the car page gets a Price History section with this drop and the total off since the highest price.',
+            explanation: 'Setting the first price before a car is listed does not count. If you raise a price, the label comes off until the next drop.'
+          },
+          {
+            action: 'Best Deal: priced at least 15% under what your similar cars sold for (within 2 model years and 30,000 miles, with at least 3 past sales to compare).',
+            explanation: 'Buyers never see your sold prices. The site only learns which cars qualify.'
+          },
+          {
+            action: 'Low Miles: under 10,000 miles per year of age, up to 130,000. Any car 9 years or older under 90,000 miles qualifies.',
+            explanation: 'A 3-year-old car with 85,000 miles is not low miles, and a 2006 with 92,000 is.'
+          },
+          {
+            action: 'Featured: the 3 strongest cars with at least 5 photos, ranked Best Deal first, then Low Miles, then Price Reduced, then newest year. They lead the homepage.',
+            explanation: 'A car needs one of the other labels to be featured.'
+          }
+        ]
+      },
+      {
+        title: '2. Fields Removed From the Car Form',
+        items: [
+          {
+            action: 'Inspection, Featured Label and Vehicle History Report URL are gone from the car page and the edit form. The Label button is gone from bulk edit, and the Label column is gone from the car list.',
+            explanation: 'Every car was saved as Pass, and no car ever had a history link, so neither told buyers anything.'
+          }
+        ]
+      }
+    ],
+    conclusion: null
+  },
+  {
     id: 'nov-14-2026',
     date: 'November 14, 2026',
     target: 'Executive Leadership',

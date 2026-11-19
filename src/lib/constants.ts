@@ -42,10 +42,6 @@ export const INTERIOR_COLORS = [
 
 export const DOORS = [2, 3, 4, 5];
 
-export const FEATURED_LABELS = [
-  '', 'Just Arrived', 'Price Reduced', 'Best Deal', 'Featured', 'Low Miles', 'One Owner',
-];
-
 export const LISTING_STATUSES = [
   { value: 'active', label: '✅ Active', emoji: '✅' },
   { value: 'sold', label: '🔴 Sold', emoji: '🔴' },

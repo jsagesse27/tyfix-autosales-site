@@ -10,7 +10,7 @@ import { getOptimizedImageUrl } from '@/lib/utils';
 import {
   YEARS, MAKES, BODY_TYPES, TRANSMISSIONS, FUEL_TYPES,
   DRIVETRAINS, CYLINDERS, EXTERIOR_COLORS, INTERIOR_COLORS,
-  DOORS, FEATURED_LABELS, LISTING_STATUSES,
+  DOORS, LISTING_STATUSES,
 } from '@/lib/constants';
 import { emptyVehicleForm, vehicleFormFrom, legacyLine, toVehiclePayload } from '@/lib/vehicle-payload';
 import VinScannerButton from '@/components/admin/VinScannerButton';
@@ -317,9 +317,10 @@ export default function EditVehiclePage() {
 
       {form.listing_status === 'sold' && <SaleFields form={form} onChange={u} />}
 
-      {/* Status & Labels */}
+      {/* Status */}
       <div className="admin-card">
-        <h2 className="mb-4 text-[15px] font-bold">Status & Labels</h2>
+        <h2 className="mb-1 text-[15px] font-bold">Status</h2>
+        <p className="mb-4 text-xs text-lot-muted">Labels like Just Arrived, Price Reduced, Best Deal, Low Miles and Featured are set automatically on the site.</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <SelectField
             label="Listing Status"
@@ -327,24 +328,6 @@ export default function EditVehiclePage() {
             onChange={(v) => u('listing_status', v)}
             options={LISTING_STATUSES.map(s => ({ value: s.value, label: s.label }))}
           />
-          <SelectField
-            label="Featured Label"
-            value={form.featured_label}
-            onChange={(v) => u('featured_label', v)}
-            options={FEATURED_LABELS.map(l => ({ value: l, label: l || 'None' }))}
-          />
-          <div>
-            <label className="lot-label mb-1 block">Inspection</label>
-            <select className="input-field" value={form.inspection_status || ''} onChange={(e) => u('inspection_status', e.target.value || null)}>
-              <option value="">Not Set</option>
-              <option value="pass">Pass</option>
-              <option value="fail">Fail</option>
-            </select>
-          </div>
-        </div>
-        <div className="mt-4">
-          <label className="lot-label mb-1 block">Vehicle History Report URL</label>
-          <input className="input-field" value={form.history_report_url} onChange={(e) => u('history_report_url', e.target.value)} placeholder="https://..." />
         </div>
         <div className="mt-4">
           <label className="lot-label mb-1 block">Condition Notes</label>

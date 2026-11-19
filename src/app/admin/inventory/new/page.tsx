@@ -45,7 +45,6 @@ export default function BuyVehiclePage() {
       // guessing a number that could already belong to another car.
       stock_number: error ? '' : (data as string) ?? '',
       listing_status: DEFAULT_LISTING_STATUS,
-      inspection_status: 'pass'
     }));
     if (error) setStatus([{ tone: 'fail', text: `Could not get a stock number: ${error.message}. Type one in.` }]);
   };
