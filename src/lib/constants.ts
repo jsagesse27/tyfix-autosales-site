@@ -6,12 +6,13 @@
 export const YEARS = Array.from({ length: 30 }, (_, i) => String(2026 - i));
 
 export const MAKES = [
-  'Acura', 'Audi', 'BMW', 'Buick', 'Cadillac', 'Chevrolet', 'Chrysler',
-  'Dodge', 'Ford', 'Genesis', 'GMC', 'Honda', 'Hyundai', 'Infiniti',
-  'Jaguar', 'Jeep', 'Kia', 'Land Rover', 'Lexus', 'Lincoln', 'Mazda',
-  'Mercedes-Benz', 'Mercury', 'Mini', 'Mitsubishi', 'Nissan', 'Pontiac',
-  'Ram', 'Saturn', 'Scion', 'Subaru', 'Suzuki', 'Tesla', 'Toyota',
-  'Volkswagen', 'Volvo', 'Other',
+  'Acura', 'Alfa Romeo', 'Audi', 'BMW', 'Buick', 'Cadillac', 'Chevrolet',
+  'Chrysler', 'Dodge', 'Fiat', 'Ford', 'Genesis', 'GMC', 'Honda', 'Hummer',
+  'Hyundai', 'Infiniti', 'Jaguar', 'Jeep', 'Kia', 'Land Rover', 'Lexus',
+  'Lincoln', 'Maserati', 'Mazda', 'Mercedes-Benz', 'Mercury', 'Mini',
+  'Mitsubishi', 'Nissan', 'Pontiac', 'Porsche', 'Ram', 'Saab', 'Saturn',
+  'Scion', 'Smart', 'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen',
+  'Volvo', 'Other',
 ];
 
 export const BODY_TYPES = [
