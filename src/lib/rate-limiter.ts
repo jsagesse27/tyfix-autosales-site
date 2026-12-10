@@ -61,9 +61,12 @@ export async function getClientIp(): Promise<string> {
 /**
  * Silent honeypot check. If the honeypot field has a value,
  * the submission is from a bot. Returns true if bot detected.
+ * The field must stay meaningless to autofill and display:none: as
+ * `company_url`, moved off-screen, browsers filled it for real sellers and
+ * their leads were dropped (2026-12-10). check:consent guards both.
  */
 export function isBotHoneypot(body: Record<string, unknown>): boolean {
-  return !!body?.company_url;
+  return !!body?.hp_trap;
 }
 
 // ============================================================

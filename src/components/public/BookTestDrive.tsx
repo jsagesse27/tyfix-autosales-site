@@ -215,7 +215,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
           preferred_time: form.time,
           vehicle_interest: form.vehicleInterest,
           notes: form.notes,
-          company_url: form.honeypot, // honeypot
+          hp_trap: form.honeypot, // honeypot
         }),
       });
       const data = await res.json();
@@ -549,7 +549,7 @@ export default function BookTestDrive({ isOpen, onClose }: BookTestDriveProps) {
                     {/* Honeypot — hidden from humans */}
                     <input
                       type="text"
-                      name="company_url"
+                      name="hp_trap"
                       value={form.honeypot}
                       onChange={(e) => upd('honeypot', e.target.value)}
                       className="hidden"

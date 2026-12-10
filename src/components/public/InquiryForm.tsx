@@ -17,7 +17,7 @@ export default function InquiryForm({ vehicleOfInterest, vehicleId }: InquiryFor
     message: '',
     vehicle_of_interest: vehicleOfInterest || '',
     vehicle_id: vehicleId || '',
-    company_url: '', // honeypot
+    hp_trap: '', // honeypot
     consent: false,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,7 +38,7 @@ export default function InquiryForm({ vehicleOfInterest, vehicleId }: InquiryFor
 
       if (!res.ok) throw new Error('Failed to submit');
       setIsSubmitted(true);
-      setFormData({ name: '', phone: '', email: '', message: '', vehicle_of_interest: vehicleOfInterest || '', vehicle_id: vehicleId || '', company_url: '', consent: false });
+      setFormData({ name: '', phone: '', email: '', message: '', vehicle_of_interest: vehicleOfInterest || '', vehicle_id: vehicleId || '', hp_trap: '', consent: false });
     } catch {
       setError('Something went wrong. Please call us directly.');
     } finally {
@@ -66,13 +66,13 @@ export default function InquiryForm({ vehicleOfInterest, vehicleId }: InquiryFor
     <form onSubmit={handleSubmit} className="space-y-4">
       {/* Honeypot — hidden from real users */}
       <input
-        name="company_url"
-        value={formData.company_url}
-        onChange={(e) => setFormData({ ...formData, company_url: e.target.value })}
+        name="hp_trap"
+        value={formData.hp_trap}
+        onChange={(e) => setFormData({ ...formData, hp_trap: e.target.value })}
         tabIndex={-1}
         autoComplete="off"
         aria-hidden="true"
-        style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
+        className="hidden"
       />
       <div>
         <input

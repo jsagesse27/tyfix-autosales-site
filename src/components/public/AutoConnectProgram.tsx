@@ -23,7 +23,7 @@ export default function AutoConnectProgram() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
-    budget: '', vehicleType: '', preferences: '', yearRange: '', maxMileage: '', colorPref: '', flexibility: '', name: '', phone: '', email: '', depositAck: false, consent: false, company_url: '',
+    budget: '', vehicleType: '', preferences: '', yearRange: '', maxMileage: '', colorPref: '', flexibility: '', name: '', phone: '', email: '', depositAck: false, consent: false, hp_trap: '',
   });
 
   const sectionRef = useReveal();
@@ -230,7 +230,7 @@ export default function AutoConnectProgram() {
                           <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="email" placeholder="Email (Optional)" className="input-field pl-12 h-14" value={form.email} onChange={e => u('email', e.target.value)} /></div>
                           <ConsentCheckbox checked={form.consent} onChange={v => u('consent', v)} />
                           {/* Honeypot */}
-                          <input name="company_url" value={form.company_url} onChange={e => u('company_url', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} />
+                          <input name="hp_trap" value={form.hp_trap} onChange={e => u('hp_trap', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                         </div>
                         <label className="flex items-start gap-2 cursor-pointer pt-2">
                           <input type="checkbox" checked={form.depositAck} onChange={e => u('depositAck', e.target.checked)} className="mt-1 accent-primary w-4 h-4" />

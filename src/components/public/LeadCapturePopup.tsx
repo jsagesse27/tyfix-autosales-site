@@ -14,7 +14,7 @@ export default function LeadCapturePopup({ settings }: LeadCapturePopupProps) {
   const [show, setShow] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', instagram: '', consent: false, company_url: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', phone: '', instagram: '', consent: false, hp_trap: '' });
   const [turnstileToken, setTurnstileToken] = useState('');
   const turnstileRef = useRef<HTMLDivElement>(null);
 
@@ -113,11 +113,11 @@ export default function LeadCapturePopup({ settings }: LeadCapturePopupProps) {
                 <form onSubmit={handleSubmit} className="p-6 space-y-3">
                   {/* Honeypot */}
                   <input
-                    name="company_url"
-                    value={form.company_url}
-                    onChange={e => u('company_url', e.target.value)}
+                    name="hp_trap"
+                    value={form.hp_trap}
+                    onChange={e => u('hp_trap', e.target.value)}
                     tabIndex={-1} autoComplete="off" aria-hidden="true"
-                    style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }}
+                    className="hidden"
                   />
                   <div className="grid grid-cols-2 gap-3">
                     <input required placeholder="First Name" className="input-field h-12 text-sm" value={form.firstName} onChange={e => u('firstName', e.target.value)} />

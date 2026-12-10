@@ -66,7 +66,7 @@ const EMPTY_FORM = {
   majorProblems: [] as string[], modifications: '', modificationDetails: '', carNotes: '',
   reasonForSelling: [] as string[], reasonDetail: '', sellTimeline: '', otherOffers: '', otherOfferFrom: '', otherOfferAmount: '',
   askingPrice: '',
-  name: '', phone: '', email: '', company_url: '', consent: false,
+  name: '', phone: '', email: '', hp_trap: '', consent: false,
 };
 type TradeInForm = typeof EMPTY_FORM;
 type Decoded = { year: string; make: string; model: string; trim: string };
@@ -78,7 +78,7 @@ type Decoded = { year: string; make: string; model: string; trim: string };
 // returning seller resumes no later than the photo step.
 const DRAFT_KEY = 'tyfix-trade-in-draft';
 const DRAFT_DAYS = 14;
-const NOT_SAVED = new Set(['name', 'phone', 'email', 'consent', 'company_url']);
+const NOT_SAVED = new Set(['name', 'phone', 'email', 'consent', 'hp_trap']);
 
 type Draft = { savedAt: number; step: number; form: Partial<TradeInForm>; vinInput: string; detailsOpen: boolean; decoded: Decoded | null };
 
@@ -627,7 +627,7 @@ export default function TradeInCalculator() {
                   <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="email" placeholder="Email (Optional)" className="input-field pl-12 h-14" value={form.email} onChange={e => u('email', e.target.value)} /></div>
                   <ConsentCheckbox checked={form.consent} onChange={v => u('consent', v)} />
                   {/* Honeypot */}
-                  <input name="company_url" value={form.company_url} onChange={e => u('company_url', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} />
+                  <input name="hp_trap" value={form.hp_trap} onChange={e => u('hp_trap', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                 </div>
                 {retryNeeded && !submitting && failedPhotos.length > 0 && (
                   <div className="rounded-2xl border border-red-200 bg-red-50 p-5 space-y-3" role="alert">

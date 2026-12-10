@@ -38,6 +38,18 @@ for (const { f, text } of publicTsx) {
   assert.ok(!(text.includes("'use client'") && /from\(['"]leads['"]\)\s*\.insert/.test(text)), `${f} inserts into leads from the browser; post to an /api route`);
 }
 
+// The bot trap: a name autofill can't map and display:none, never moved off-screen.
+// `company_url` positioned off-screen got autofilled and dropped real leads (2026-12-10).
+const limiter = readFileSync(join(import.meta.dirname, 'rate-limiter.ts'), 'utf8');
+assert.ok(limiter.includes('body?.hp_trap'), 'isBotHoneypot must read hp_trap, the name the forms send');
+for (const { f, text } of publicTsx) {
+  assert.ok(!/company_url|-9999px/.test(text), `${f} brings back the autofill-prone trap (company_url or off-screen)`);
+  // Whole <input … /> tags: an arrow function's `=>` would end a [^>]* match early.
+  for (const input of (text.match(/<input\b(?:(?!\/>)[\s\S])*\/>/g) ?? []).filter((t) => t.includes('name="hp_trap"'))) {
+    assert.ok(/className="hidden"/.test(input), `${f}: the hp_trap input must be className="hidden" (display:none)`);
+  }
+}
+
 for (const r of ['leads', 'trade-in', 'appointments', 'autoconnect', 'subscribers']) {
   const src = readFileSync(join(import.meta.dirname, `../app/api/${r}/route.ts`), 'utf8');
   assert.ok(/consent\s*!==\s*true/.test(src), `api/${r} must reject a body without consent === true`);
