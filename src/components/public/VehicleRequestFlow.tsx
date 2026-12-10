@@ -164,6 +164,8 @@ export default function VehicleRequestFlow({ isOpen, onClose }: VehicleRequestFl
                     <div className="relative"><Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="tel" placeholder="Phone Number" className="input-field pl-12 h-14" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} /></div>
                     <div className="relative"><Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size={18} /><input type="email" placeholder="Email Address (Optional)" className="input-field pl-12 h-14" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} /></div>
                     <ConsentCheckbox checked={formData.consent} onChange={v => setFormData({...formData, consent: v})} />
+                    {/* Honeypot */}
+                    <input name="hp_trap" value={formData.hp_trap} onChange={e => setFormData({...formData, hp_trap: e.target.value})} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                   </div>
                 </div>
                 <div className="flex gap-4 pt-2">
